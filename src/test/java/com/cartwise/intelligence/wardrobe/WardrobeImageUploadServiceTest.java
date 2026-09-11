@@ -4,7 +4,6 @@ import com.cartwise.intelligence.exception.ResourceNotFoundException;
 import com.cartwise.intelligence.user.User;
 import com.cartwise.intelligence.user.UserRepository;
 import com.cartwise.intelligence.wardrobe.dto.WardrobeItemResponse;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -37,18 +36,10 @@ class WardrobeImageUploadServiceTest {
     @InjectMocks
     private WardrobeService wardrobeService;
 
-    private User authenticatedUser;
-
-    @BeforeEach
-    void setUp() {
-        authenticatedUser = mock(User.class);
-        when(authenticatedUser.getId()).thenReturn(1L);
-        when(userRepository.findByEmail("deniz@test.com"))
-                .thenReturn(Optional.of(authenticatedUser));
-    }
-
     @Test
     void shouldStoreValidImageForOwnedWardrobeItem() {
+        User authenticatedUser = authenticatedUser();
+        when(authenticatedUser.getId()).thenReturn(1L);
         WardrobeItem item = ownedItem(1L);
         MockMultipartFile file = new MockMultipartFile(
                 "file", "look.png", "image/png", new byte[]{1}
@@ -69,6 +60,8 @@ class WardrobeImageUploadServiceTest {
 
     @Test
     void shouldRejectAnotherUsersWardrobeItem() {
+        User authenticatedUser = authenticatedUser();
+        when(authenticatedUser.getId()).thenReturn(1L);
         WardrobeItem item = ownedItem(2L);
         MockMultipartFile file = new MockMultipartFile(
                 "file", "look.png", "image/png", new byte[]{1}
@@ -85,6 +78,7 @@ class WardrobeImageUploadServiceTest {
 
     @Test
     void shouldReportMissingWardrobeItem() {
+        authenticatedUser();
         MockMultipartFile file = new MockMultipartFile(
                 "file", "look.png", "image/png", new byte[]{1}
         );
@@ -103,5 +97,12 @@ class WardrobeImageUploadServiceTest {
         when(owner.getId()).thenReturn(ownerId);
         when(item.getUser()).thenReturn(owner);
         return item;
+    }
+
+    private User authenticatedUser() {
+        User user = mock(User.class);
+        when(userRepository.findByEmail("deniz@test.com"))
+                .thenReturn(Optional.of(user));
+        return user;
     }
 }
