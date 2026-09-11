@@ -193,38 +193,51 @@ The wardrobe image tests cover valid storage, unsupported content types, missing
 - Docker and Docker Compose
 - Node.js and npm
 
-### 1. Start PostgreSQL
+### 1. Start the full stack with Docker
 
-    docker compose up -d
+    docker compose up --build
 
-Docker Compose starts PostgreSQL 17 and maps it to localhost:5433. The local database settings use:
+This starts PostgreSQL, the Spring Boot backend, and the React production build served by nginx.
+
+- Frontend: http://localhost:5173
+- Backend API: http://localhost:8081/api
+- PostgreSQL: localhost:5433
+
+The frontend proxies /api and /uploads requests to the backend, so browser requests stay on the frontend origin in Docker. PostgreSQL data remains in the existing cartwise_intelligence_data named volume.
+
+For detached execution:
+
+    docker compose up --build -d
+
+### 2. Run backend and frontend outside Docker
+
+Docker Compose also keeps the PostgreSQL development port available. Its local settings are:
 
     Database: cartwise_intelligence
     User:     cartwise
     Password: cartwise
     Host:     localhost:5433
 
-### 2. Test and run the backend
-
     ./mvnw clean test
     ./mvnw spring-boot:run
 
 The backend runs on http://localhost:8080, and the API base URL is http://localhost:8080/api.
 
-### 3. Run the frontend
-
     cd frontend
     npm install
     npm run dev
 
-Vite serves the frontend at http://localhost:5173 by default. The frontend defaults to the backend API above; set VITE_API_BASE_URL if a different API base URL is needed.
+Vite serves the frontend at http://localhost:5173 by default. In development it defaults to the local backend API; set VITE_API_URL if a different API base URL is needed.
 
 ## Environment Variables
 
 | Variable | Purpose |
 | --- | --- |
 | JWT_SECRET | JWT signing secret. Required for a secure non-local environment. |
-| VITE_API_BASE_URL | Optional frontend API base URL. Defaults to http://localhost:8080/api. |
+| DB_NAME | Docker PostgreSQL database name. |
+| DB_USERNAME | Docker and backend database username. |
+| DB_PASSWORD | Docker and backend database password. |
+| VITE_API_URL | Optional frontend API base URL. Production defaults to /api; Vite development defaults to http://localhost:8080/api. |
 
 Do not place production credentials, tokens, or cloud keys in source control.
 

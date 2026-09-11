@@ -5,9 +5,9 @@ services:
     restart: unless-stopped
 
     environment:
-      POSTGRES_DB: cartwise_intelligence
-      POSTGRES_USER: cartwise
-      POSTGRES_PASSWORD: cartwise
+      POSTGRES_DB: ${DB_NAME:-cartwise_intelligence}
+      POSTGRES_USER: ${DB_USERNAME:-cartwise}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-cartwise}
 
     ports:
       - "5433:5432"
@@ -15,5 +15,41 @@ services:
     volumes:
       - cartwise_intelligence_data:/var/lib/postgresql/data
 
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-cartwise_intelligence}
+      DB_USERNAME: ${DB_USERNAME:-cartwise}
+      DB_PASSWORD: ${DB_PASSWORD:-cartwise}
+      JWT_SECRET: ${JWT_SECRET:-cartwise-intelligence-docker-development-secret-change-me}
+    ports:
+      - "8081:8080"
+    volumes:
+      - cartwise_intelligence_uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_started
+
 volumes:
   cartwise_intelligence_data:
+  cartwise_intelligence_uploads:
