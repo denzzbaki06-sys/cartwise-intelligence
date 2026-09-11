@@ -40,7 +40,7 @@ It combines a personal wardrobe with transparent, rule-based intelligence so rec
 - REST API with PostgreSQL persistence
 - Flyway database migrations
 - Service-level unit tests
-- Docker Compose PostgreSQL setup
+- Docker Compose full-stack setup (PostgreSQL, Spring Boot, and nginx-served frontend)
 
 > **About AI Stylist:** CartWise does not currently use an LLM, external AI API, or computer-vision API. The Stylist experience uses the platform's rule-based, explainable outfit recommendation engine and the user's own wardrobe data.
 

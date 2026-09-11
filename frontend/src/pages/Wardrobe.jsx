@@ -25,6 +25,20 @@ const categories = [
     "SHOES",
 ];
 
+const wardrobeSeasons = ["SPRING", "SUMMER", "AUTUMN", "WINTER"];
+
+const initialWardrobeForm = {
+    name: "",
+    brand: "",
+    category: "TOP",
+    color: "",
+    size: "",
+    season: "SUMMER",
+    purchasePrice: "",
+    currency: "TRY",
+    purchaseDate: "",
+};
+
 function formatMoney(value, currency = "TRY") {
     if (value === null || value === undefined || Number.isNaN(Number(value))) {
         return "—";
@@ -39,6 +53,20 @@ function formatMoney(value, currency = "TRY") {
 
 function normalize(value) {
     return String(value || "").trim().toLowerCase();
+}
+
+function getRequestMessage(error, fallback) {
+    const data = error.response?.data;
+
+    if (typeof data === "string") return data;
+    if (data?.message) return data.message;
+
+    if (data?.errors && typeof data.errors === "object") {
+        const firstError = Object.values(data.errors).flat()[0];
+        if (firstError) return String(firstError);
+    }
+
+    return fallback;
 }
 
 function resolveImageUrl(imageUrl) {
@@ -58,6 +86,10 @@ function Wardrobe() {
     const [favorites, setFavorites] = useState([]);
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [loading, setLoading] = useState(true);
+    const [addOpen, setAddOpen] = useState(false);
+    const [addForm, setAddForm] = useState(initialWardrobeForm);
+    const [adding, setAdding] = useState(false);
+    const [addError, setAddError] = useState("");
 
     useEffect(() => {
         let active = true;
@@ -195,6 +227,65 @@ function Wardrobe() {
         setBrand("ALL");
     }
 
+    function openAddForm() {
+        setAddError("");
+        setAddOpen(true);
+    }
+
+    function closeAddForm() {
+        if (adding) return;
+        setAddError("");
+        setAddOpen(false);
+    }
+
+    function updateAddField(event) {
+        const { name, value } = event.target;
+        setAddForm((current) => ({ ...current, [name]: value }));
+    }
+
+    async function addWardrobeItem(event) {
+        event.preventDefault();
+
+        if (adding) return;
+
+        const purchasePrice = addForm.purchasePrice.trim();
+        const payload = {
+            name: addForm.name.trim(),
+            brand: addForm.brand.trim() || null,
+            category: addForm.category.toUpperCase(),
+            color: addForm.color.trim() || null,
+            size: addForm.size.trim() || null,
+            season: addForm.season.toUpperCase(),
+            purchasePrice: purchasePrice ? Number(purchasePrice) : null,
+            currency: addForm.currency.trim().toUpperCase() || null,
+            purchaseDate: addForm.purchaseDate || null,
+            imageUrl: null,
+        };
+
+        setAdding(true);
+        setAddError("");
+
+        try {
+            const response = await api.post("/wardrobe", payload);
+            const createdItem = response.data;
+
+            setItems((currentItems) => [createdItem, ...currentItems]);
+            setAddForm(initialWardrobeForm);
+            resetFilters();
+            setAddOpen(false);
+        } catch (error) {
+            console.error("Wardrobe item creation failed:", error);
+            setAddError(
+                getRequestMessage(
+                    error,
+                    "This item could not be added. Please check the details and try again."
+                )
+            );
+        } finally {
+            setAdding(false);
+        }
+    }
+
     const hasActiveFilters =
         search ||
         category !== "ALL" ||
@@ -230,13 +321,102 @@ function Wardrobe() {
                     <button
                         type="button"
                         className="wardrobe-add-button"
-                        title="Add-item flow will use your existing backend form."
+                        onClick={openAddForm}
                     >
                         <Plus size={17} />
                         Add item
                     </button>
                 </div>
             </section>
+
+            {addOpen && (
+                <section className="wardrobe-add-panel">
+                    <div className="wardrobe-add-panel-heading">
+                        <div>
+                            <span>NEW DIGITAL PIECE</span>
+                            <h2>Add to your wardrobe.</h2>
+                            <p>Start with the piece. You can add a photo after it is saved.</p>
+                        </div>
+
+                        <button
+                            type="button"
+                            className="wardrobe-add-close"
+                            onClick={closeAddForm}
+                            disabled={adding}
+                            aria-label="Close add wardrobe item form"
+                        >
+                            <X size={17} />
+                        </button>
+                    </div>
+
+                    <form className="wardrobe-add-form" onSubmit={addWardrobeItem}>
+                        <label className="wardrobe-add-name">
+                            <span>PIECE NAME *</span>
+                            <input
+                                name="name"
+                                value={addForm.name}
+                                onChange={updateAddField}
+                                placeholder="e.g. Black wool blazer"
+                                maxLength={200}
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            <span>BRAND</span>
+                            <input name="brand" value={addForm.brand} onChange={updateAddField} maxLength={100} />
+                        </label>
+
+                        <label>
+                            <span>CATEGORY *</span>
+                            <select name="category" value={addForm.category} onChange={updateAddField}>
+                                {categories.filter((item) => item !== "ALL").map((item) => <option key={item}>{item}</option>)}
+                            </select>
+                        </label>
+
+                        <label>
+                            <span>SEASON *</span>
+                            <select name="season" value={addForm.season} onChange={updateAddField}>
+                                {wardrobeSeasons.map((item) => <option key={item}>{item}</option>)}
+                            </select>
+                        </label>
+
+                        <label>
+                            <span>COLOR</span>
+                            <input name="color" value={addForm.color} onChange={updateAddField} maxLength={100} />
+                        </label>
+
+                        <label>
+                            <span>SIZE</span>
+                            <input name="size" value={addForm.size} onChange={updateAddField} maxLength={50} />
+                        </label>
+
+                        <label>
+                            <span>PURCHASE PRICE</span>
+                            <input name="purchasePrice" type="number" min="0" step="0.01" value={addForm.purchasePrice} onChange={updateAddField} />
+                        </label>
+
+                        <label>
+                            <span>CURRENCY</span>
+                            <select name="currency" value={addForm.currency} onChange={updateAddField}>
+                                <option>TRY</option><option>EUR</option><option>USD</option>
+                            </select>
+                        </label>
+
+                        <label>
+                            <span>PURCHASE DATE</span>
+                            <input name="purchaseDate" type="date" value={addForm.purchaseDate} onChange={updateAddField} />
+                        </label>
+
+                        {addError && <p className="wardrobe-add-error" role="alert">{addError}</p>}
+
+                        <div className="wardrobe-add-actions">
+                            <button type="button" onClick={closeAddForm} disabled={adding}>CANCEL</button>
+                            <button type="submit" disabled={adding}>{adding ? "ADDING..." : <><Plus size={15} />ADD ITEM</>}</button>
+                        </div>
+                    </form>
+                </section>
+            )}
 
             <section className="wardrobe-stats">
                 <div className="wardrobe-stat-card">
@@ -448,7 +628,7 @@ function Wardrobe() {
 }
 
 function WardrobeCard({ item, isFavorite, onFavorite, onImageUploaded }) {
-    const [imageFailed, setImageFailed] = useState(false);
+    const [failedImageSource, setFailedImageSource] = useState("");
     const [localPreview, setLocalPreview] = useState("");
     const [uploading, setUploading] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(0);
@@ -464,11 +644,7 @@ function WardrobeCard({ item, isFavorite, onFavorite, onImageUploaded }) {
                 : null;
 
     const imageSource = localPreview || resolveImageUrl(item.imageUrl);
-    const showImage = imageSource && !imageFailed;
-
-    useEffect(() => {
-        setImageFailed(false);
-    }, [imageSource]);
+    const showImage = imageSource && failedImageSource !== imageSource;
 
     useEffect(() => {
         return () => {
@@ -482,7 +658,7 @@ function WardrobeCard({ item, isFavorite, onFavorite, onImageUploaded }) {
         if (!file || !item.id) return;
 
         setUploadError("");
-        setImageFailed(false);
+        setFailedImageSource("");
         setUploadProgress(0);
         setLocalPreview(URL.createObjectURL(file));
         setUploading(true);
@@ -529,7 +705,7 @@ function WardrobeCard({ item, isFavorite, onFavorite, onImageUploaded }) {
                     <img
                         src={imageSource}
                         alt={item.name || "Wardrobe item"}
-                        onError={() => setImageFailed(true)}
+                        onError={() => setFailedImageSource(imageSource)}
                     />
                 ) : (
                     <WardrobePlaceholder category={item.category} />

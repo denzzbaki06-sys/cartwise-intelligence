@@ -1,358 +1,109 @@
+@baseUrl = http://localhost:8080/api
+@accessToken = paste-access-token-here
+@refreshToken = paste-refresh-token-here
+@email = your-email@example.com
+@password = choose-a-local-development-password
+
 ### Register
-POST http://localhost:8080/api/auth/register
+POST {{baseUrl}}/auth/register
 Content-Type: application/json
 
 {
-  "firstName": "Deniz",
-  "lastName": "Baki",
-  "email": "deniz@example.com",
-  "password": "Deniz1234"
-}
-
-### Invalid Register Test
-POST http://localhost:8080/api/auth/register
-Content-Type: application/json
-
-{
-  "firstName": "",
-  "lastName": "",
-  "email": "yanlis-email",
-  "password": "123"
+  "firstName": "Your",
+  "lastName": "Name",
+  "email": "{{email}}",
+  "password": "{{password}}"
 }
 
 ### Login
-POST http://localhost:8080/api/auth/login
+POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "email": "deniz@example.com",
-  "password": "Deniz1234"
+  "email": "{{email}}",
+  "password": "{{password}}"
 }
 
-### Current User
-### Buraya LOGIN response'undaki accessToken gelecek
-GET http://localhost:8080/api/users/me
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NDQwNCwiZXhwIjoxNzg4ODg4MDA0fQ.mo_JGvrYp07bqUnsxq73HMZYSM0IsEGnnweS-o3t4HQ
+### Current user
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{accessToken}}
 
-### Refresh Token
-### Buraya LOGIN response'undaki refreshToken gelecek
-POST http://localhost:8080/api/auth/refresh
+### Refresh access token
+POST {{baseUrl}}/auth/refresh
 Content-Type: application/json
 
 {
-  "refreshToken": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwidHlwZSI6InJlZnJlc2giLCJpYXQiOjE3ODg4ODM0MTcsImV4cCI6MTc4OTQ4ODIxN30.__8qjXEW-ofermZpXqHuVpv4kBphwGe1POKqqddd_DQ"
-}
-
-### Security Test 1
-### Refresh token protected endpoint'e girememeli
-GET http://localhost:8080/api/users/me
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwidHlwZSI6InJlZnJlc2giLCJpYXQiOjE3ODg4ODM0MTcsImV4cCI6MTc4OTQ4ODIxN30.__8qjXEW-ofermZpXqHuVpv4kBphwGe1POKqqddd_DQ
-
-### Security Test 2
-### Access token refresh işlemi yapamamalı
-POST http://localhost:8080/api/auth/refresh
-Content-Type: application/json
-
-{
-  "refreshToken": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NDQwNCwiZXhwIjoxNzg4ODg4MDA0fQ.mo_JGvrYp07bqUnsxq73HMZYSM0IsEGnnweS-o3t4HQ"
+  "refreshToken": "{{refreshToken}}"
 }
 
 ### Logout
-### Login'den aldığın refresh token burada kullanılacak
-POST http://localhost:8080/api/auth/logout
+POST {{baseUrl}}/auth/logout
 Content-Type: application/json
 
 {
-  "refreshToken": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwidHlwZSI6InJlZnJlc2giLCJpYXQiOjE3ODg4ODM0MTcsImV4cCI6MTc4OTQ4ODIxN30.__8qjXEW-ofermZpXqHuVpv4kBphwGe1POKqqddd_DQ"
+  "refreshToken": "{{refreshToken}}"
 }
 
-### Logout Sonrası Test
-### Logout yaptığın AYNI refresh token tekrar kullanılamamalı
-POST http://localhost:8080/api/auth/refresh
+### Products
+GET {{baseUrl}}/products
+Authorization: Bearer {{accessToken}}
+
+### Create wardrobe item
+POST {{baseUrl}}/wardrobe
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
-  "refreshToken": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwidHlwZSI6InJlZnJlc2giLCJpYXQiOjE3ODg4ODM0MTcsImV4cCI6MTc4OTQ4ODIxN30.__8qjXEW-ofermZpXqHuVpv4kBphwGe1POKqqddd_DQ"
-}
-### Logout
-POST http://localhost:8080/api/auth/logout
-Content-Type: application/json
-
-{
-  "refreshToken": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwidHlwZSI6InJlZnJlc2giLCJpYXQiOjE3ODg4ODM0MTcsImV4cCI6MTc4OTQ4ODIxN30.__8qjXEW-ofermZpXqHuVpv4kBphwGe1POKqqddd_DQ"
-}
-### Create Product
-POST http://localhost:8080/api/products
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NDQwNCwiZXhwIjoxNzg4ODg4MDA0fQ.mo_JGvrYp07bqUnsxq73HMZYSM0IsEGnnweS-o3t4HQ
-Content-Type: application/json
-
-{
-  "name": "Oversize Black Blazer",
-  "brand": "Zara",
-  "category": "OUTERWEAR",
-  "color": "Black",
-  "currentPrice": 2499.90,
-  "currency": "TRY",
-  "imageUrl": "https://example.com/blazer.jpg"
-}
-### 1 — Add Wardrobe Item
-POST http://localhost:8080/api/wardrobe
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NTIyMSwiZXhwIjoxNzg4ODg4ODIxfQ.aeVKYQZil47AipSOWOA2v3oY0TazQRhmBMWTJTnV9_s
-Content-Type: application/json
-
-{
-  "name": "Black Oversize Blazer",
-  "brand": "Zara",
+  "name": "Example blazer",
+  "brand": "Example brand",
   "category": "OUTERWEAR",
   "color": "Black",
   "size": "M",
   "season": "AUTUMN",
   "purchasePrice": 2499.90,
   "currency": "TRY",
-  "purchaseDate": "2026-08-15",
-  "imageUrl": "https://example.com/blazer.jpg"
+  "purchaseDate": "2026-09-01",
+  "imageUrl": null
 }
 
-###
+### My wardrobe
+GET {{baseUrl}}/wardrobe
+Authorization: Bearer {{accessToken}}
 
-### 2 — My Wardrobe
-GET http://localhost:8080/api/wardrobe
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NTIyMSwiZXhwIjoxNzg4ODg4ODIxfQ.aeVKYQZil47AipSOWOA2v3oY0TazQRhmBMWTJTnV9_s
-
-###
-
-### 3 — Category Filter
-GET http://localhost:8080/api/wardrobe?category=OUTERWEAR
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NTIyMSwiZXhwIjoxNzg4ODg4ODIxfQ.aeVKYQZil47AipSOWOA2v3oY0TazQRhmBMWTJTnV9_s
-
-###
-
-### 4 — Season Filter
-GET http://localhost:8080/api/wardrobe?season=AUTUMN
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NTIyMSwiZXhwIjoxNzg4ODg4ODIxfQ.aeVKYQZil47AipSOWOA2v3oY0TazQRhmBMWTJTnV9_s
-### 5 — Wear Item
-POST http://localhost:8080/api/wardrobe/1/wear
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NTIyMSwiZXhwIjoxNzg4ODg4ODIxfQ.aeVKYQZil47AipSOWOA2v3oY0TazQRhmBMWTJTnV9_s
-
-### Add Top
-POST http://localhost:8080/api/wardrobe
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NTIyMSwiZXhwIjoxNzg4ODg4ODIxfQ.aeVKYQZil47AipSOWOA2v3oY0TazQRhmBMWTJTnV9_s
+### Explainable outfit recommendation
+POST {{baseUrl}}/outfits/recommend
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
-  "name": "White Basic T-Shirt",
-  "brand": "Zara",
-  "category": "TOP",
-  "color": "White",
-  "size": "M",
   "season": "AUTUMN",
-  "purchasePrice": 599.90,
-  "currency": "TRY",
-  "purchaseDate": "2026-08-10"
+  "occasion": "CASUAL"
 }
 
-###
+### Wardrobe analytics
+GET {{baseUrl}}/analytics/wardrobe
+Authorization: Bearer {{accessToken}}
 
-### Add Bottom
-POST http://localhost:8080/api/wardrobe
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NTIyMSwiZXhwIjoxNzg4ODg4ODIxfQ.aeVKYQZil47AipSOWOA2v3oY0TazQRhmBMWTJTnV9_s
+### Monthly spending analytics
+GET {{baseUrl}}/analytics/spending?year=2026&month=9
+Authorization: Bearer {{accessToken}}
+
+### Shopping intelligence
+POST {{baseUrl}}/shopping/analyze
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
-  "name": "Black Wide Leg Trousers",
-  "brand": "Mango",
+  "name": "Example trousers",
   "category": "BOTTOM",
-  "color": "Black",
-  "size": "38",
-  "season": "AUTUMN",
-  "purchasePrice": 1299.90,
-  "currency": "TRY",
-  "purchaseDate": "2026-08-12"
-}
-
-###
-
-### Add Shoes
-POST http://localhost:8080/api/wardrobe
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NTIyMSwiZXhwIjoxNzg4ODg4ODIxfQ.aeVKYQZil47AipSOWOA2v3oY0TazQRhmBMWTJTnV9_s
-Content-Type: application/json
-
-{
-  "name": "White Sneakers",
-  "brand": "Nike",
-  "category": "SHOES",
-  "color": "White",
-  "size": "38",
-  "season": "ALL_SEASON",
-  "purchasePrice": 3499.90,
-  "currency": "TRY",
-  "purchaseDate": "2026-07-20"
-}
-### Recommend Outfit
-POST http://localhost:8080/api/outfits/recommend
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NTIyMSwiZXhwIjoxNzg4ODg4ODIxfQ.aeVKYQZil47AipSOWOA2v3oY0TazQRhmBMWTJTnV9_s
-Content-Type: application/json
-
-{
-  "season": "AUTUMN"
-}
-### Recommend Outfit
-POST http://localhost:8080/api/outfits/recommend
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NjIwNSwiZXhwIjoxNzg4ODg5ODA1fQ.w5ty3fPyxFwHIAHtd6W0UQklSrwDqfJdLmGmWRKCgoU
-Content-Type: application/json
-
-{
-  "season": "AUTUMN"
-}
-### Outfit Recommendation V2
-POST http://localhost:8080/api/outfits/recommend
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NjQ4MywiZXhwIjoxNzg4ODkwMDgzfQ.VxcQ9XEgKONZ3cEueXdPueliXpOsReDhEtyXvKAczxY
-Content-Type: application/json
-
-{
-  "season": "AUTUMN",
-  "occasion": "WORK"
-}
-### Wardrobe Analytics
-GET http://localhost:8080/api/analytics/wardrobe
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4Njk1NCwiZXhwIjoxNzg4ODkwNTU0fQ.l5A3liFJxs7x4D2A0YcQ5zApXV8M-XcdhAXmhZtlieg
-### Should I Buy This?
-POST http://localhost:8080/api/shopping/analyze
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4NzE4OSwiZXhwIjoxNzg4ODkwNzg5fQ.YUdKAifNnQKtFqxfKBt3YWe0TO5k2dQdyNdn4xq7GyE
-Content-Type: application/json
-
-{
-  "name": "Beige Trench Coat",
-  "brand": "Mango",
-  "category": "OUTERWEAR",
-  "color": "Beige",
-  "price": 3299.90,
+  "price": 1500,
   "currency": "TRY"
 }
-### Add Wishlist Item
-POST http://localhost:8080/api/wishlist
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg5Njk1MSwiZXhwIjoxNzg4OTAwNTUxfQ.Md77qksUt1T2Z1sAXROeMtFMQs3se0YD1035DM1Qbi4
-Content-Type: application/json
 
-{
-  "name": "Beige Trench Coat",
-  "brand": "Mango",
-  "category": "OUTERWEAR",
-  "color": "Beige",
-  "targetPrice": 2500.00,
-  "currentPrice": 3299.90,
-  "currency": "TRY",
-  "productUrl": "https://example.com/trench"
-}
+### Wishlist
+GET {{baseUrl}}/wishlist
+Authorization: Bearer {{accessToken}}
 
-###
-
-### My Wishlist
-GET http://localhost:8080/api/wishlist
-Authorization: Bearer yJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4ODM2NiwiZXhwIjoxNzg4ODkxOTY2fQ.jUzMSeL_LHG9cpoUnOegJM48gPepUwhTSxffwKHCV4o
-### Set Monthly Budget
-PUT http://localhost:8080/api/budgets
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4ODczMSwiZXhwIjoxNzg4ODkyMzMxfQ.0Z9GU8YkEOHxN5HluRRQaZ0Vc_XRI_evppEo_cYNbfk
-Content-Type: application/json
-
-{
-  "year": 2026,
-  "month": 9,
-  "amount": 6000.00,
-  "currency": "TRY"
-}
-### Shopping Intelligence V2
-POST http://localhost:8080/api/shopping/analyze
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg4OTE2OSwiZXhwIjoxNzg4ODkyNzY5fQ.FAmtDS0k5wR8dT02q9abeA6l1hj8YKAvVWYF_rvVd84
-Content-Type: application/json
-
-{
-  "name": "Beige Trench Coat",
-  "brand": "Mango",
-  "category": "OUTERWEAR",
-  "color": "Beige",
-  "price": 3299.90,
-  "currency": "TRY"
-}
-### Shopping Intelligence V3
-POST http://localhost:8080/api/shopping/analyze
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg5NzI1NCwiZXhwIjoxNzg4OTAwODU0fQ.lvmeXL867n34YiWcYrbxTNuT0aaYmBHpko2OlOhuvVY
-Content-Type: application/json
-
-{
-  "name": "Beige Trench Coat",
-  "brand": "Mango",
-  "category": "OUTERWEAR",
-  "color": "Beige",
-  "price": 3299.90,
-  "currency": "TRY"
-}
-### Get Wishlist
-GET http://localhost:8080/api/wishlist
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg5Njc1NSwiZXhwIjoxNzg4OTAwMzU1fQ.Bbv_SogU18FmsIa3EO1MzcxGEJOJW0JWtV5xWBKgAkc
-
-### Get Wishlist
-GET http://localhost:8080/api/wishlist
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg5Njc1NSwiZXhwIjoxNzg4OTAwMzU1fQ.Bbv_SogU18FmsIa3EO1MzcxGEJOJW0JWtV5xWBKgAkc
-### Get Wishlist
-GET http://localhost:8080/api/wishlist
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg5Njc1NSwiZXhwIjoxNzg4OTAwMzU1fQ.Bbv_SogU18FmsIa3EO1MzcxGEJOJW0JWtV5xWBKgAkc
-### Login
-
-
-###
-
-### Create Purchase 1
-POST http://localhost:8080/api/purchases
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg5Nzk3OSwiZXhwIjoxNzg4OTAxNTc5fQ.dAPLpfh_61Bu94_9JZZhyFOPuZj4fpF6fdZW40uIpmE
-Content-Type: application/json
-
-{
-  "name": "Black Leather Bag",
-  "brand": "Mango",
-  "category": "BAG",
-  "price": 1499.90,
-  "currency": "TRY",
-  "purchasedAt": "2026-09-05"
-}
-
-###
-
-### Create Purchase 2
-POST http://localhost:8080/api/purchases
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg5Nzk3OSwiZXhwIjoxNzg4OTAxNTc5fQ.dAPLpfh_61Bu94_9JZZhyFOPuZj4fpF6fdZW40uIpmE
-Content-Type: application/json
-
-{
-  "name": "Basic White Shirt",
-  "brand": "Zara",
-  "category": "TOP",
-  "price": 899.90,
-  "currency": "TRY",
-  "purchasedAt": "2026-09-07"
-}
-
-###
-
-### Monthly Spending
-GET http://localhost:8080/api/purchases/monthly-spending?year=2026&month=9
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg5Nzk3OSwiZXhwIjoxNzg4OTAxNTc5fQ.dAPLpfh_61Bu94_9JZZhyFOPuZj4fpF6fdZW40uIpmE
-### Shopping Intelligence V4
-POST http://localhost:8080/api/shopping/analyze
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg5ODMwNiwiZXhwIjoxNzg4OTAxOTA2fQ.XlP3Fb0x6Yl7aPLOU-8Z8mp3R66gQRGISzahSYAYyz8
-Content-Type: application/json
-
-{
-  "name": "Beige Trench Coat",
-  "brand": "Mango",
-  "category": "OUTERWEAR",
-  "color": "Beige",
-  "price": 3299.90,
-  "currency": "TRY"
-}
-### Spending Analytics
-GET http://localhost:8080/api/analytics/spending?year=2026&month=9
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg5ODYwMiwiZXhwIjoxNzg4OTAyMjAyfQ.SeNDVCntSnOz8nFB6-YzfjfkXB4WHBkmNm9dk2Dx_lo
-### Dashboard Summary
-GET http://localhost:8080/api/dashboard
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW5pekBleGFtcGxlLmNvbSIsInVzZXJJZCI6MSwicm9sZSI6IkNVU1RPTUVSIiwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc4ODg5ODc4OCwiZXhwIjoxNzg4OTAyMzg4fQ.4TVuSBbyAcAkgmM6fROo9fQeaAMKMSWIDFdqoW_3SpA
+### Purchases
+GET {{baseUrl}}/purchases
+Authorization: Bearer {{accessToken}}

@@ -1,312 +1,99 @@
-import { useEffect, useState } from "react";
-import {
-    Wallet,
-    ArrowUpRight,
-    TrendingUp,
-    Target,
-    CalendarDays,
-    Check,
-} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowUpRight, CalendarDays, Check, CircleAlert, Gauge, Target, Wallet } from "lucide-react";
 import api from "../api/axios";
 
-function Budget() {
-    const now = new Date();
+function formatMoney(value, currency = "TRY") {
+    return new Intl.NumberFormat("tr-TR", { style: "currency", currency: currency || "TRY", maximumFractionDigits: 0 }).format(Number(value || 0));
+}
 
+function Budget() {
+    const now = useMemo(() => new Date(), []);
     const [year, setYear] = useState(now.getFullYear());
     const [month, setMonth] = useState(now.getMonth() + 1);
     const [amount, setAmount] = useState("");
     const [currency, setCurrency] = useState("TRY");
-
     const [analytics, setAnalytics] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
+    const [error, setError] = useState("");
 
-    useEffect(() => {
-        loadAnalytics();
-    }, []);
+    useEffect(() => { loadAnalytics(); }, []);
 
-    async function loadAnalytics() {
+    async function loadAnalytics(targetYear = year, targetMonth = month) {
         try {
-            const response = await api.get("/analytics/spending");
+            setLoading(true);
+            setError("");
+            const response = await api.get("/analytics/spending", { params: { year: Number(targetYear), month: Number(targetMonth) } });
             setAnalytics(response.data);
-
-            if (response.data?.monthlyBudget) {
-                setAmount(response.data.monthlyBudget);
-            }
-        } catch (error) {
-            console.error("Budget analytics failed:", error);
-        } finally {
-            setLoading(false);
-        }
+            if (response.data?.monthlyBudget !== null && response.data?.monthlyBudget !== undefined) setAmount(String(response.data.monthlyBudget));
+            if (response.data?.currency) setCurrency(response.data.currency);
+        } catch (requestError) {
+            console.error("Budget analytics failed:", requestError);
+            setError("Your budget intelligence could not be loaded. Please try again.");
+        } finally { setLoading(false); }
     }
 
     async function saveBudget(event) {
         event.preventDefault();
         setSaving(true);
         setSaved(false);
-
+        setError("");
         try {
-            await api.put("/budgets", {
-                year: Number(year),
-                month: Number(month),
-                amount: Number(amount),
-                currency,
-            });
-
-            await loadAnalytics();
+            await api.put("/budgets", { year: Number(year), month: Number(month), amount: Number(amount), currency });
+            await loadAnalytics(year, month);
             setSaved(true);
-
             setTimeout(() => setSaved(false), 2500);
-        } catch (error) {
-            console.error("Budget save failed:", error);
-        } finally {
-            setSaving(false);
-        }
+        } catch (requestError) {
+            console.error("Budget save failed:", requestError);
+            setError("Your budget could not be updated. Please try again.");
+        } finally { setSaving(false); }
     }
 
-    const budget = Number(analytics?.monthlyBudget || amount || 0);
-    const spent = Number(analytics?.totalSpent || 0);
-    const remaining = Math.max(budget - spent, 0);
+    const budget = Number(analytics?.monthlyBudget ?? amount ?? 0);
+    const spent = Number(analytics?.totalSpent ?? 0);
+    const remaining = Math.max(Number(analytics?.remainingBudget ?? budget - spent), 0);
+    const actualUsage = budget > 0 ? (spent / budget) * 100 : 0;
+    const usage = Number(analytics?.budgetUsagePercentage ?? actualUsage);
+    const visualUsage = Math.max(0, Math.min(usage, 100));
+    const hasBudget = budget > 0;
+    const health = analytics?.budgetHealth || (hasBudget ? (spent > budget ? "Over budget" : "On track") : "Budget not set");
+    const monthLabel = new Date(Number(year), Number(month) - 1).toLocaleString("en-US", { month: "long" });
 
-    const usage = budget > 0
-        ? Math.min((spent / budget) * 100, 100)
-        : 0;
+    return <div className="budget-page">
+        <div className="budget-grid-bg" /><div className="budget-glow budget-glow-one" /><div className="budget-glow budget-glow-two" />
+        <section className="budget-header">
+            <div><span className="budget-eyebrow"><Wallet size={14} />BUDGET INTELLIGENCE</span><h1>Spend with<br /><em>intention.</em></h1><p>Set your monthly limit, understand your spending pace and keep every purchase aligned with your priorities.</p></div>
+            <div className="budget-period"><CalendarDays size={16} /><div><span>ACTIVE PERIOD</span><strong>{monthLabel} {year}</strong></div></div>
+        </section>
 
-    return (
-        <div className="budget-page">
-            <section className="budget-hero">
-                <div>
-                    <div className="eyebrow">
-                        <Wallet size={14} />
-                        FINANCIAL INTELLIGENCE
-                    </div>
+        <section className="budget-metrics">
+            <article className="budget-metric-card"><span>MONTHLY BUDGET</span><strong>{formatMoney(budget, currency)}</strong><small>{hasBudget ? "your selected limit" : "set a limit to begin"}</small></article>
+            <article className="budget-metric-card budget-metric-featured"><span>SPENT THIS MONTH</span><strong>{formatMoney(spent, currency)}</strong><small>{analytics?.purchaseCount ?? 0} recorded purchases</small></article>
+            <article className="budget-metric-card"><span>REMAINING</span><strong>{formatMoney(remaining, currency)}</strong><small>{hasBudget ? "available to spend" : "budget not set"}</small></article>
+            <article className="budget-metric-card"><span>BUDGET USAGE</span><strong>{hasBudget ? `${Math.round(usage)}%` : "—"}</strong><small>{health}</small></article>
+        </section>
 
-                    <h1>
-                        Spend with
-                        <br />
-                        <span>intention.</span>
-                    </h1>
+        {error && <div className="budget-error" role="alert"><CircleAlert size={18} /><span>{error}</span><button type="button" onClick={() => loadAnalytics()}>TRY AGAIN</button></div>}
 
-                    <p>
-                        Give every month a limit. CartWise keeps
-                        your wardrobe ambitions connected to reality.
-                    </p>
-                </div>
+        <section className="budget-visual-section">
+            <div className="budget-visual">
+                <div className="budget-progress-ring" style={{ "--budget-progress": `${visualUsage}%` }}><div><span>USED</span><strong>{hasBudget ? `${Math.round(usage)}%` : "—"}</strong><small>OF LIMIT</small></div></div>
+                <div className="budget-visual-copy"><span>MONTHLY PACE</span><h2>{hasBudget ? `${Math.round(usage)}% of your monthly budget used.` : "Your monthly budget is not set yet."}</h2><p>{hasBudget ? `${formatMoney(remaining, currency)} remains available this month.` : "Set a monthly limit to see your spending pace and remaining budget."}</p><div className="budget-progress-track"><span style={{ width: `${visualUsage}%` }} /></div><div className="budget-progress-labels"><span>{formatMoney(spent, currency)} spent</span><span>{hasBudget ? formatMoney(budget, currency) : "No limit set"}</span></div></div>
+            </div>
+        </section>
 
-                <div className="budget-month">
-                    <CalendarDays size={17} />
-                    <span>
-                        {new Date(year, month - 1).toLocaleString(
-                            "en-US",
-                            { month: "long" }
-                        )}
-                    </span>
-                    <strong>{year}</strong>
-                </div>
-            </section>
+        <section className="budget-editor">
+            <div className="budget-editor-copy"><span className="budget-eyebrow"><Target size={13} />ADJUST MONTHLY BUDGET</span><h2>Set a limit that<br /><em>works for you.</em></h2><p>Choose a budget that reflects how you want to spend this month. Your shopping intelligence uses this limit when evaluating purchases.</p></div>
+            <form className="budget-form" onSubmit={saveBudget}>
+                <div className="budget-form-period"><label><span>YEAR</span><input type="number" value={year} onChange={(event) => setYear(event.target.value)} /></label><label><span>MONTH</span><select value={month} onChange={(event) => setMonth(event.target.value)}>{Array.from({ length: 12 }, (_, index) => <option key={index + 1} value={index + 1}>{new Date(2000, index).toLocaleString("en-US", { month: "long" })}</option>)}</select></label></div>
+                <label className="budget-amount-field"><span>MONTHLY LIMIT</span><div className="budget-input"><input type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="15000" required /><select value={currency} onChange={(event) => setCurrency(event.target.value)}><option>TRY</option><option>EUR</option><option>USD</option></select></div></label>
+                <button className="budget-submit" disabled={saving}>{saved ? <><Check size={16} />BUDGET UPDATED</> : saving ? "UPDATING BUDGET..." : <>UPDATE BUDGET <ArrowUpRight size={16} /></>}</button>
+            </form>
+        </section>
 
-            <section className="budget-overview">
-                <div className="budget-main-card">
-                    <div className="budget-card-label">
-                        MONTHLY BUDGET
-                    </div>
-
-                    <div className="budget-big-number">
-                        {budget.toLocaleString("tr-TR")}{" "}
-                        <small>{currency}</small>
-                    </div>
-
-                    <div className="budget-progress">
-                        <div
-                            style={{
-                                width: `${usage}%`,
-                            }}
-                        />
-                    </div>
-
-                    <div className="budget-progress-info">
-                        <span>
-                            {spent.toLocaleString("tr-TR")} {currency} spent
-                        </span>
-
-                        <strong>
-                            {Math.round(usage)}%
-                        </strong>
-                    </div>
-                </div>
-
-                <div className="budget-stat-card">
-                    <span>REMAINING</span>
-
-                    <strong>
-                        {remaining.toLocaleString("tr-TR")}
-                    </strong>
-
-                    <small>{currency}</small>
-
-                    <div className="stat-icon">
-                        <ArrowUpRight size={17} />
-                    </div>
-                </div>
-
-                <div className="budget-stat-card">
-                    <span>MONTHLY SPEND</span>
-
-                    <strong>
-                        {spent.toLocaleString("tr-TR")}
-                    </strong>
-
-                    <small>{currency}</small>
-
-                    <div className="stat-icon">
-                        <TrendingUp size={17} />
-                    </div>
-                </div>
-            </section>
-
-            <section className="budget-editor">
-                <div className="budget-editor-copy">
-                    <div className="eyebrow">
-                        <Target size={13} />
-                        SET YOUR LIMIT
-                    </div>
-
-                    <h2>
-                        Make your budget
-                        <br />
-                        work for you.
-                    </h2>
-
-                    <p>
-                        Your shopping recommendations will use this
-                        number when evaluating future purchases.
-                    </p>
-                </div>
-
-                <form onSubmit={saveBudget}>
-                    <div className="budget-form-row">
-                        <div>
-                            <label>Year</label>
-                            <input
-                                type="number"
-                                value={year}
-                                onChange={(e) =>
-                                    setYear(e.target.value)
-                                }
-                            />
-                        </div>
-
-                        <div>
-                            <label>Month</label>
-                            <select
-                                value={month}
-                                onChange={(e) =>
-                                    setMonth(e.target.value)
-                                }
-                            >
-                                {Array.from(
-                                    { length: 12 },
-                                    (_, index) => (
-                                        <option
-                                            key={index + 1}
-                                            value={index + 1}
-                                        >
-                                            {new Date(
-                                                2000,
-                                                index
-                                            ).toLocaleString(
-                                                "en-US",
-                                                { month: "long" }
-                                            )}
-                                        </option>
-                                    )
-                                )}
-                            </select>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label>Budget amount</label>
-
-                        <div className="budget-input">
-                            <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                value={amount}
-                                onChange={(e) =>
-                                    setAmount(e.target.value)
-                                }
-                                placeholder="15000"
-                                required
-                            />
-
-                            <select
-                                value={currency}
-                                onChange={(e) =>
-                                    setCurrency(e.target.value)
-                                }
-                            >
-                                <option>TRY</option>
-                                <option>EUR</option>
-                                <option>USD</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <button
-                        className="budget-save-button"
-                        disabled={saving}
-                    >
-                        {saved ? (
-                            <>
-                                <Check size={16} />
-                                Budget saved
-                            </>
-                        ) : saving ? (
-                            "Saving..."
-                        ) : (
-                            <>
-                                Save monthly budget
-                                <ArrowUpRight size={16} />
-                            </>
-                        )}
-                    </button>
-                </form>
-            </section>
-
-            {!loading && analytics && (
-                <section className="budget-insight">
-                    <div className="insight-number">
-                        {Math.round(
-                            Number(
-                                analytics.budgetUsagePercentage || usage
-                            )
-                        )}
-                        <span>%</span>
-                    </div>
-
-                    <div>
-                        <span>BUDGET HEALTH</span>
-                        <h3>
-                            {analytics.budgetHealth ||
-                                "On track"}
-                        </h3>
-
-                        <p>
-                            Your top spending category is{" "}
-                            <strong>
-                                {analytics.topSpendingCategory ||
-                                    "—"}
-                            </strong>
-                            .
-                        </p>
-                    </div>
-                </section>
-            )}
-        </div>
-    );
+        {!loading && <section className="budget-insights"><div className="budget-insights-heading"><div><span>SPENDING SIGNALS</span><h2>Your budget, in context.</h2></div><Gauge size={20} /></div><div className="budget-insight-grid"><article><span>REMAINING TO SPEND</span><strong>{formatMoney(remaining, currency)}</strong><small>{hasBudget ? "within your current limit" : "set a budget to calculate"}</small></article><article><span>CURRENT STATUS</span><strong>{health}</strong><small>{hasBudget ? `${Math.round(usage)}% of budget used` : "no monthly limit yet"}</small></article>{analytics?.topSpendingCategory && <article><span>TOP SPENDING CATEGORY</span><strong>{analytics.topSpendingCategory}</strong><small>{formatMoney(analytics.topCategoryAmount, currency)} spent</small></article>}</div></section>}
+    </div>;
 }
 
 export default Budget;
