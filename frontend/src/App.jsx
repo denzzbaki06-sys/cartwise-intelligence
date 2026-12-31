@@ -39,6 +39,7 @@ import Budget from "./pages/Budget";
 import Analytics from "./pages/Analytics";
 import AIStylist from "./pages/AIStylist";
 import ProtectedRoute from "./components/ProtectedRoute";
+import { endSession } from "./api/axios";
 
 const navigation = [
     {
@@ -109,9 +110,8 @@ function AppShell() {
     const navigate = useNavigate();
 
     function logout() {
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("refreshToken");
-        localStorage.removeItem("user");
+        // Clear locally immediately; revoke the refresh token on the server.
+        void endSession();
 
         navigate("/login", { replace: true });
     }
