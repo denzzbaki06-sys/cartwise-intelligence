@@ -9,7 +9,7 @@ import {
     Shirt,
     TrendingUp,
 } from "lucide-react";
-import api from "../api/axios";
+import api, { beginSession } from "../api/axios";
 
 function Login() {
     const navigate = useNavigate();
@@ -43,28 +43,7 @@ function Login() {
                 password: formData.password,
             });
 
-            const data = response.data;
-
-            if (!data.accessToken) {
-                throw new Error("Access token was not returned.");
-            }
-
-            localStorage.setItem("accessToken", data.accessToken);
-
-            if (data.refreshToken) {
-                localStorage.setItem(
-                    "refreshToken",
-                    data.refreshToken
-                );
-            }
-
-            if (data.user) {
-                localStorage.setItem(
-                    "user",
-                    JSON.stringify(data.user)
-                );
-            }
-
+            beginSession(response.data);
             navigate("/dashboard", { replace: true });
         } catch (error) {
             console.error("Login failed:", error);
