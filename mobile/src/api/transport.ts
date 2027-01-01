@@ -42,7 +42,7 @@ export function resolveApiBase(configured: string | undefined, development: bool
     }
 }
 
-export type RequestOptions = { method?: "GET" | "POST"; body?: unknown };
+export type RequestOptions = { method?: "GET" | "POST" | "PUT"; body?: unknown };
 export interface SessionTransport {
     login(email: string, password: string): Promise<AuthPayload>;
     register(data: Registration): Promise<User>;

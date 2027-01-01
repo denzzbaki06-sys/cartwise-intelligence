@@ -5,6 +5,7 @@ import com.cartwise.intelligence.product.ProductCategory;
 import com.cartwise.intelligence.user.User;
 import com.cartwise.intelligence.user.UserRepository;
 import com.cartwise.intelligence.wardrobe.dto.WardrobeItemRequest;
+import com.cartwise.intelligence.wardrobe.dto.WardrobeMetadataRequest;
 import com.cartwise.intelligence.wardrobe.dto.WardrobeItemResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class WardrobeService {
@@ -96,6 +98,23 @@ public class WardrobeService {
     }
 
     @Transactional
+    public WardrobeItemResponse updateMetadata(String email, Long itemId, WardrobeMetadataRequest request) {
+        User user = findUser(email);
+        WardrobeItem item = wardrobeItemRepository.findOwnedForMutation(itemId, user.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Wardrobe item not found"));
+        item.updateMetadata(
+                request.name().strip(), optionalText(request.brand()), request.category(),
+                optionalText(request.color()), optionalText(request.size()), request.season(),
+                request.purchasePrice(), normalizeCurrency(request.currency()), request.purchaseDate()
+        );
+        return toResponse(item);
+    }
+
+    private String optionalText(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    @Transactional
     public WardrobeItemResponse markAsWorn(
             String email,
             Long itemId
@@ -103,7 +122,7 @@ public class WardrobeService {
         User user = findUser(email);
 
         WardrobeItem item = wardrobeItemRepository
-                .findByIdAndUserId(itemId, user.getId())
+                .findOwnedForMutation(itemId, user.getId())
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Wardrobe item not found"
@@ -183,7 +202,7 @@ public class WardrobeService {
             return null;
         }
 
-        return currency.toUpperCase();
+        return currency.toUpperCase(Locale.ROOT);
     }
 
     private BigDecimal calculateCostPerWear(

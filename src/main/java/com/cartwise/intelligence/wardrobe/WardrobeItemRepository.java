@@ -1,7 +1,11 @@
 package com.cartwise.intelligence.wardrobe;
 
 import com.cartwise.intelligence.product.ProductCategory;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -34,4 +38,9 @@ public interface WardrobeItemRepository
             Long id,
             Long userId
     );
+
+    // Only transactional mutation routes acquire the lock; ordinary reads retain their previous contract.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select w from WardrobeItem w where w.id = :id and w.user.id = :userId")
+    Optional<WardrobeItem> findOwnedForMutation(@Param("id") Long id, @Param("userId") Long userId);
 }

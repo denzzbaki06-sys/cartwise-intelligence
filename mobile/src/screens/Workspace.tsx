@@ -7,6 +7,9 @@ import { seasons, occasions, type Dashboard, type Occasion, type Recommendation,
 import { Copy, Editorial, Empty, FashionOrbit, GoldButton, Icon, Panel, Pending, Problem, type IconName } from "../components/Design";
 import { color } from "../theme";
 import { WardrobePhoto } from "./WardrobePhoto";
+import { WardrobeEditor, WardrobeChoices } from "./WardrobeEditor";
+import { WardrobeDetail } from "./WardrobeDetail";
+import { categories, wardrobeSeasons, sorts, filterWardrobe, wardrobeStats, isWardrobeItem, type Category, type WardrobeSeason, type WardrobeSort } from "../api/wardrobe";
 
 export type Tab = "home" | "wardrobe" | "stylist" | "account";
 const label = (value: string) => value.charAt(0) + value.slice(1).toLowerCase().replaceAll("_", " ");
@@ -67,7 +70,7 @@ function Metric({ icon, title, value, onPress }: { icon: IconName; title: string
         : <View style={s.metric} accessible accessibilityLabel={title + ", " + value}>{content}</View>;
 }
 
-function Garment({ item, onPhoto }: { item: WardrobeItem; onPhoto?: () => void }) {
+function Garment({ item, onOpen }: { item: WardrobeItem; onOpen?: () => void }) {
     return <Panel style={s.garment}>
         <LinearGradient colors={["#3b2d20", "#1c1612"]} style={s.garmentTile}>
             <Icon name={item.category === "SHOES" ? "footsteps-outline" : item.category === "BAG" ? "bag-outline" : "shirt-outline"} size={31} />
@@ -77,8 +80,8 @@ function Garment({ item, onPhoto }: { item: WardrobeItem; onPhoto?: () => void }
             <Copy style={{ color: color.cream, fontSize: 17, fontWeight: "600" }}>{item.name}</Copy>
             <Copy style={{ fontSize: 13 }}>{[item.color, item.season ? label(item.season) : null].filter(Boolean).join(" · ")}</Copy>
             <Copy style={{ fontSize: 12 }}>Worn {item.wearCount} times</Copy>
-            {onPhoto && <Pressable accessibilityRole="button" accessibilityLabel={"View or update photo for " + item.name} onPress={onPhoto} style={{ minHeight: 44, justifyContent: "center" }}>
-                <Copy style={{ color: color.champagne, fontSize: 13 }}>View or update photo</Copy>
+            {onOpen && <Pressable accessibilityRole="button" accessibilityLabel={"Open details for " + item.name} onPress={onOpen} style={{ minHeight: 44, justifyContent: "center" }}>
+                <Copy style={{ color: color.champagne, fontSize: 13 }}>View piece</Copy>
             </Pressable>}
         </View>
     </Panel>;
@@ -86,28 +89,56 @@ function Garment({ item, onPhoto }: { item: WardrobeItem; onPhoto?: () => void }
 export function Wardrobe({ manager }: { manager: SessionManager }) {
     const { data, failure, retry } = useResource<WardrobeItem[]>(manager, "/wardrobe");
     const [query, setQuery] = useState("");
+    const [category, setCategory] = useState<Category | "ALL">("ALL");
+    const [season, setSeason] = useState<WardrobeSeason | "ALL">("ALL");
+    const [sort, setSort] = useState<WardrobeSort>("Recent");
+    const [showFilters, setShowFilters] = useState(false);
+    const [panel, setPanel] = useState<"create" | "details" | "edit" | "photo" | null>(null);
     const [selected, setSelected] = useState<WardrobeItem | null>(null);
-    const items = Array.isArray(data) ? data : [];
-    const value = query.trim().toLowerCase();
-    const filtered = items.filter(item => [item.name, item.brand, item.category, item.color].some(field => field?.toLowerCase().includes(value)));
+    const valid = Array.isArray(data) && data.every(isWardrobeItem);
+    const items = valid ? data : [];
+    const filtered = filterWardrobe(items, query, category, season, sort);
+    const stats = wardrobeStats(items);
+    function close() { setPanel(null); setSelected(null); retry(); }
+    function open(item: WardrobeItem) { setSelected(item); setPanel("details"); }
+    function updated(item: WardrobeItem) { setSelected(item); retry(); }
     return <><FlatList contentContainerStyle={s.content}
         data={filtered} keyExtractor={item => String(item.id)}
-        renderItem={({ item }) => <Garment item={item} onPhoto={() => setSelected(item)} />}
+        renderItem={({ item }) => <Garment item={item} onOpen={() => open(item)} />}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         ListHeaderComponent={<View style={{ gap: 15, marginBottom: 16 }}>
-            <Editorial>My wardrobe.</Editorial>
-            <Copy>Your existing saved pieces, synced with CartWise.</Copy>
+            <LinearGradient colors={["#39291a", "#18130f", color.surface]} style={s.hero}>
+                <Copy style={s.kicker}>YOUR PRIVATE COLLECTION</Copy>
+                <Editorial>My wardrobe.</Editorial>
+                {valid && <View style={s.metrics}>
+                    <Metric icon="shirt-outline" title="Pieces" value={stats.total} />
+                    <Metric icon="time-outline" title="Logged wears" value={stats.loggedWears} />
+                    <Metric icon="sparkles-outline" title="Unworn" value={stats.unworn} />
+                </View>}
+                {valid && stats.usedPercent !== null && <Copy style={{ color: color.paleGold }}>{stats.usedPercent}% of your pieces have at least one logged wear.</Copy>}
+                <GoldButton label="Add a piece" icon="add-outline" onPress={() => { setSelected(null); setPanel("create"); }} />
+            </LinearGradient>
             <TextInput value={query} onChangeText={setQuery} placeholder="Search pieces" accessibilityLabel="Search wardrobe" placeholderTextColor={color.muted} style={s.search} />
+            <GoldButton secondary label={showFilters ? "Hide filters" : "Filter & sort"} icon="options-outline" onPress={() => setShowFilters(v => !v)} />
+            {showFilters && <Panel>
+                <WardrobeChoices title="Category" values={["ALL", ...categories] as const} selected={category} choose={setCategory} />
+                <WardrobeChoices title="Season" values={["ALL", ...wardrobeSeasons] as const} selected={season} choose={setSeason} />
+                <WardrobeChoices title="Sort" values={sorts} selected={sort} choose={setSort} />
+                <GoldButton secondary label="Reset filters" onPress={() => { setCategory("ALL"); setSeason("ALL"); setSort("Recent"); setQuery(""); }} />
+            </Panel>}
             <View style={s.sectionHeader}>
-                <Copy>{data && Array.isArray(data) ? filtered.length + " pieces" : "Wardrobe"}</Copy>
-                <Pressable accessibilityRole="button" accessibilityLabel="Refresh wardrobe" onPress={retry} hitSlop={10}><Icon name="refresh-outline" /></Pressable>
+                <Copy>{valid ? filtered.length + " of " + items.length + " pieces" : "Wardrobe"}</Copy>
+                <Pressable accessibilityRole="button" accessibilityLabel="Refresh wardrobe" onPress={retry} style={{ minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" }}><Icon name="refresh-outline" /></Pressable>
             </View>
         </View>}
-        ListEmptyComponent={failure || (data && !Array.isArray(data)) ? <Problem text="Your wardrobe could not be loaded." retry={retry} />
+        ListEmptyComponent={failure || (data && !valid) ? <Problem text="Your wardrobe could not be loaded." retry={retry} />
             : !data ? <Pending />
-            : <Empty title={items.length ? "No matching pieces." : "Your wardrobe awaits."} icon="shirt-outline" text={items.length ? "Try a different search." : "Add pieces in your existing CartWise web wardrobe. They will appear here after syncing."} />}
+            : <Empty title={items.length ? "No matching pieces." : "Your wardrobe awaits."} icon="shirt-outline" text={items.length ? "Try different filters." : "Add your first piece to start building your collection."} />}
     />
-        {selected && <WardrobePhoto key={selected.id} manager={manager} item={selected} close={() => setSelected(null)} onUpdated={updated => { setSelected(updated); retry(); }} />}
+        {panel === "create" && <WardrobeEditor manager={manager} close={close} saved={item => { updated(item); setPanel("details"); }} />}
+        {panel === "edit" && selected && <WardrobeEditor key={selected.id} manager={manager} item={selected} close={close} saved={item => { updated(item); setPanel("details"); }} />}
+        {panel === "details" && selected && <WardrobeDetail key={selected.id} manager={manager} item={selected} close={close} edit={() => setPanel("edit")} photo={() => setPanel("photo")} onUpdated={updated} />}
+        {panel === "photo" && selected && <WardrobePhoto key={selected.id} manager={manager} item={selected} close={close} onUpdated={updated} />}
     </>;
 }
 
