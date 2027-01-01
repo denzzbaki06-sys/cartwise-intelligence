@@ -33,6 +33,9 @@ class WardrobeImageUploadServiceTest {
     @Mock
     private WardrobeImageStorageService imageStorageService;
 
+    @Mock
+    private WardrobeImageOwnershipRepository imageOwnershipRepository;
+
     @InjectMocks
     private WardrobeService wardrobeService;
 
@@ -55,6 +58,7 @@ class WardrobeImageUploadServiceTest {
         );
 
         verify(item).updateImageUrl("/uploads/wardrobe/generated.png");
+        verify(imageOwnershipRepository).register("/uploads/wardrobe/generated.png", 1L);
         assertEquals("/uploads/wardrobe/generated.png", response.imageUrl());
     }
 

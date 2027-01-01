@@ -7,12 +7,14 @@ import com.cartwise.intelligence.user.UserRepository;
 import com.cartwise.intelligence.wardrobe.dto.WardrobeItemRequest;
 import com.cartwise.intelligence.wardrobe.dto.WardrobeItemResponse;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.net.URI;
 import java.util.List;
 
 @Service
@@ -21,15 +23,18 @@ public class WardrobeService {
     private final WardrobeItemRepository wardrobeItemRepository;
     private final UserRepository userRepository;
     private final WardrobeImageStorageService imageStorageService;
+    private final WardrobeImageOwnershipRepository imageOwnershipRepository;
 
     public WardrobeService(
             WardrobeItemRepository wardrobeItemRepository,
             UserRepository userRepository,
-            WardrobeImageStorageService imageStorageService
+            WardrobeImageStorageService imageStorageService,
+            WardrobeImageOwnershipRepository imageOwnershipRepository
     ) {
         this.wardrobeItemRepository = wardrobeItemRepository;
         this.userRepository = userRepository;
         this.imageStorageService = imageStorageService;
+        this.imageOwnershipRepository = imageOwnershipRepository;
     }
 
     @Transactional
@@ -50,7 +55,7 @@ public class WardrobeService {
                 request.purchasePrice(),
                 normalizeCurrency(request.currency()),
                 request.purchaseDate(),
-                request.imageUrl()
+                externalImageUrl(request.imageUrl())
         );
 
         return toResponse(
@@ -125,9 +130,43 @@ public class WardrobeService {
             throw new AccessDeniedException("You cannot upload an image for this wardrobe item");
         }
 
-        item.updateImageUrl(imageStorageService.store(file));
+        String imageUrl = imageStorageService.store(file);
+        imageOwnershipRepository.register(imageUrl, user.getId());
+        item.updateImageUrl(imageUrl);
 
         return toResponse(item);
+    }
+
+    @Transactional(readOnly = true)
+    public WardrobeImageStorageService.StoredImage getImage(String email, String filename) {
+        User user = findUser(email);
+        String imageUrl = WardrobeImageStorageService.imageUrlFor(filename);
+
+        // Existing uploads are linked by their canonical relative URL. Deny
+        // ambiguous legacy references rather than exposing another user's photo.
+        if (!imageOwnershipRepository.belongsTo(imageUrl, user.getId())
+                || !wardrobeItemRepository.existsByImageUrlAndUserId(imageUrl, user.getId())
+                || wardrobeItemRepository.existsByImageUrlAndUserIdNot(imageUrl, user.getId())) {
+            throw new ResourceNotFoundException("Wardrobe image not found");
+        }
+        return imageStorageService.load(filename);
+    }
+
+    private String externalImageUrl(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            URI uri = URI.create(value);
+            if (uri.getHost() != null && uri.getUserInfo() == null
+                    && ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) {
+                return value;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Use the same validation response for malformed and local references.
+        }
+        throw new ImageUploadException(
+                "Use image upload for private photos, or provide an HTTP(S) image URL",
+                HttpStatus.BAD_REQUEST
+        );
     }
 
     private User findUser(String email) {

@@ -5,6 +5,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -25,7 +28,7 @@ class WardrobeImageStorageServiceTest {
                 "file",
                 "untrusted-name.png",
                 "image/png",
-                new byte[]{1, 2, 3}
+                pngBytes()
         );
 
         String imageUrl = storageService.store(file);
@@ -36,6 +39,30 @@ class WardrobeImageStorageServiceTest {
                         imageUrl.substring("/uploads/wardrobe/".length())
                 )
         ));
+    }
+
+    @Test
+    void shouldRejectImageWithMismatchedContent() {
+        WardrobeImageStorageService storageService =
+                new WardrobeImageStorageService(temporaryDirectory.toString());
+        var fake = new MockMultipartFile("file", "look.png", "image/png", new byte[]{1, 2, 3});
+        assertEquals(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                assertThrows(ImageUploadException.class, () -> storageService.store(fake)).getStatus());
+    }
+
+    @Test
+    void shouldRejectNullContentType() {
+        WardrobeImageStorageService storageService =
+                new WardrobeImageStorageService(temporaryDirectory.toString());
+        var fake = new MockMultipartFile("file", "look.png", null, new byte[]{1, 2, 3});
+        assertEquals(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                assertThrows(ImageUploadException.class, () -> storageService.store(fake)).getStatus());
+    }
+
+    static byte[] pngBytes() throws Exception {
+        var output = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", output);
+        return output.toByteArray();
     }
 
     @Test
