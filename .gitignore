@@ -2,6 +2,7 @@ HELP.md
 .env
 .env.*
 !.env.example
+!.env.production.example
 uploads/
 target/
 frontend/node_modules/

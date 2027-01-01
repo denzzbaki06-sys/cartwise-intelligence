@@ -118,17 +118,18 @@ Image uploads are validated, stored locally with generated filenames, associated
 
 ## API Overview
 
-All API paths below are implemented by the current controllers. Except for authentication routes, API routes require a valid access token. Wardrobe image delivery also requires authentication and ownership.
+All API paths below are implemented by the current controllers. Except for authentication and minimal health routes, API routes require a valid access token. Wardrobe image delivery also requires authentication and ownership.
 
 | Module | Method | Endpoint | Purpose |
 | --- | --- | --- | --- |
+| Health | GET | /api/health/live, /api/health/ready | Minimal public runtime and database readiness status |
 | Auth | POST | /api/auth/register | Register a user |
 | Auth | POST | /api/auth/login | Authenticate and issue tokens |
 | Auth | POST | /api/auth/refresh | Refresh an access token |
 | Auth | POST | /api/auth/logout | Invalidate a refresh token |
 | Dashboard | GET | /api/dashboard | Get dashboard summary |
-| Products | GET / POST | /api/products | List or create catalog products |
-| Products | GET / PUT / DELETE | /api/products/{id} | Read, update, or delete a product |
+| Products | GET / POST | /api/products | List (any authenticated user) or create (staff only) shared catalog products |
+| Products | GET / PUT / DELETE | /api/products/{id} | Read (any authenticated user), update/delete (staff only) |
 | Wardrobe | GET / POST | /api/wardrobe | List or add wardrobe items |
 | Wardrobe | POST | /api/wardrobe/{id}/wear | Record an item wear |
 | Wardrobe | POST | /api/wardrobe/{id}/image | Upload a JPEG, PNG, or WEBP image |
@@ -153,14 +154,12 @@ All API paths below are implemented by the current controllers. Except for authe
 - Uploaded wardrobe images require authentication, persistent registered ownership and a current wardrobe link. The web UI requests private images through the authenticated API and uses temporary object URLs. Private image responses are not cached.
 - Wardrobe image uploads enforce ownership checks. A signed-in user cannot upload an image to another user's wardrobe item.
 - Accepted image types are JPEG, PNG, and WEBP, with a 5 MB application limit and matching file-signature checks.
-- CORS is configured for the local Vite development origins.
-- The domain includes CUSTOMER, STORE_MANAGER, and ADMIN roles, and the JWT filter exposes the corresponding authority in the security context. Admin routes require ADMIN; other routes require authentication, and user-owned image delivery additionally verifies ownership. Catalog role/ownership policy is a separate follow-up.
+- CORS uses exact configurable origins; local Vite defaults are preserved and the production profile allows only explicitly configured HTTPS origins. Bearer tokens do not require cross-origin cookies.
+- The domain includes CUSTOMER, STORE_MANAGER, and ADMIN roles, and the JWT filter exposes the corresponding authority in the security context. Admin routes require ADMIN; other routes require authentication, and user-owned image delivery additionally verifies ownership. The existing product catalogue is shared: authenticated users can read it, while ADMIN and STORE_MANAGER can create, update and delete entries. Private purchases, wishlist and wardrobe retain their existing per-user behavior.
 
 ### Secrets
 
-Never commit production secrets. The application reads JWT_SECRET from the environment and has a local-development fallback in application.properties. Replace it in any non-local environment:
-
-    export JWT_SECRET=replace-with-a-long-random-production-secret
+Never commit production secrets. Development defaults remain in application.properties for local use only. The `prod` profile rejects missing, weak or obvious placeholder secrets, and requires an explicit database configuration and absolute uploads path. Generate separate random values for JWT_SECRET and DB_PASSWORD. See [release setup](docs/phase-2a-release-hardening.md).
 
 ## Database
 
@@ -231,11 +230,20 @@ The backend runs on http://localhost:8080, and the API base URL is http://localh
 
 Vite serves the frontend at http://localhost:5173 by default. In development it defaults to the local backend API; set VITE_API_URL if a different API base URL is needed.
 
+## Release preparation
+
+A standalone `compose.prod.yaml` uses the `prod` profile, a loopback-only frontend and non-published database/API ports. It is a release template, not a live deployment. Configure an HTTPS reverse proxy before external access and follow [the release guide](docs/phase-2a-release-hardening.md). The local `compose.yaml` remains unchanged.
+
 ## Environment Variables
 
 | Variable | Purpose |
 | --- | --- |
-| JWT_SECRET | JWT signing secret. Required for a secure non-local environment. |
+| JWT_SECRET | Signing secret; the prod profile requires a random value of at least 48 bytes. |
+| SPRING_PROFILES_ACTIVE | Use `prod` for non-local release deployments. |
+| DB_URL | Explicit PostgreSQL JDBC URL in production. |
+| CORS_ALLOWED_ORIGINS | Comma-separated exact origins; HTTPS only in prod. |
+| WARDROBE_UPLOAD_DIR | Absolute persistent wardrobe directory required in prod. |
+| WEB_PORT | Production Compose frontend loopback port (default 5173). |
 | DB_NAME | Docker PostgreSQL database name. |
 | DB_USERNAME | Docker and backend database username. |
 | DB_PASSWORD | Docker and backend database password. |
@@ -269,7 +277,7 @@ The following are future possibilities, not current features:
 - Advanced LLM stylist assistance
 - Cloud object storage
 - Redis caching
-- Production deployment configuration
+- Managed production deployment with TLS, storage backups and monitoring
 - Advanced demand forecasting
 
 ## Limitations
@@ -277,7 +285,7 @@ The following are future possibilities, not current features:
 - The current recommendation engine is rule-based and explainable; it is not backed by an LLM.
 - The image system provides upload and local storage infrastructure, not automatic garment classification.
 - Local development uses PostgreSQL through Docker Compose.
-- Production deployment configuration is not included.
+- A separate production Compose template and smoke checks are included; remote hosting, TLS termination, registry, durable backups and monitoring still require setup.
 
 ## Screenshots
 

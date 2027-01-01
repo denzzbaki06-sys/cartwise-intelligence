@@ -2,7 +2,10 @@ package com.cartwise.intelligence.config;
 
 import com.cartwise.intelligence.security.JwtAuthenticationFilter;
 import com.cartwise.intelligence.security.RestAuthenticationEntryPoint;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -21,13 +24,17 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
+    private final List<String> allowedOrigins;
 
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter,
-            RestAuthenticationEntryPoint restAuthenticationEntryPoint
+            RestAuthenticationEntryPoint restAuthenticationEntryPoint,
+            @Value("${app.cors.allowed-origins}") String allowedOrigins,
+            Environment environment
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.restAuthenticationEntryPoint = restAuthenticationEntryPoint;
+        this.allowedOrigins = ReleaseSettings.parseOrigins(allowedOrigins, environment.matchesProfiles("prod"));
     }
 
     @Bean
@@ -51,7 +58,11 @@ public class SecurityConfig {
                         )
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, "/api/health/live", "/api/health/ready").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**").authenticated()
+                        .requestMatchers(HttpMethod.HEAD, "/api/products", "/api/products/**").authenticated()
+                        .requestMatchers("/api/products", "/api/products/**").hasAnyRole("ADMIN", "STORE_MANAGER")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated()
@@ -72,10 +83,7 @@ public class SecurityConfig {
         CorsConfiguration configuration =
                 new CorsConfiguration();
 
-        configuration.setAllowedOrigins(List.of(
-                "http://localhost:5173",
-                "http://localhost:5174"
-        ));
+        configuration.setAllowedOrigins(allowedOrigins);
 
 
         configuration.setAllowedMethods(
@@ -90,10 +98,11 @@ public class SecurityConfig {
         );
 
         configuration.setAllowedHeaders(
-                List.of("*")
+                List.of("Authorization", "Content-Type", "Accept")
         );
 
-        configuration.setAllowCredentials(true);
+        // The API uses explicit bearer tokens, not cross-origin cookies.
+        configuration.setAllowCredentials(false);
 
         UrlBasedCorsConfigurationSource source =
                 new UrlBasedCorsConfigurationSource();
