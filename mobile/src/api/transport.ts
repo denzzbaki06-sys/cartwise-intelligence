@@ -99,7 +99,7 @@ export function createTransport(base: string, fetcher: Fetcher = fetch): Session
         request: (path, token, options) => json(path, options, token),
         privateImage: (path, token) => {
             if (!isPrivateMediaEndpoint(path)) return Promise.reject(new ConfigurationError());
-            return withResponse(path, { method: "GET", headers: { Accept: "image/jpeg,image/png,image/webp" } }, token, readPrivateImage);
+            return withResponse(path, { method: "GET", headers: { Accept: "image/jpeg,image/png,image/webp,application/json" } }, token, readPrivateImage);
         },
         uploadPhoto: (id, form, token) => withResponse(uploadImagePath(id), {
             method: "POST", headers: { Accept: "application/json" }, body: form,

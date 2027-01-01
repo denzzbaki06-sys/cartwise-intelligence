@@ -59,6 +59,7 @@ test("private image and multipart upload stay on the configured API with bearer 
     form.append("file", new Blob([png], { type: "image/png" }), "sample.png");
     await api.uploadPhoto(42, form, "synthetic");
     assert.equal(calls[0].url, "https://cartwise.example.invalid/api" + path);
+    assert.equal(new Headers(calls[0].init?.headers).get("Accept"), "image/jpeg,image/png,image/webp,application/json");
     assert.equal(calls[1].url, "https://cartwise.example.invalid/api/wardrobe/42/image");
     for (const call of calls) {
         assert.equal(new Headers(call.init?.headers).get("Authorization"), "Bearer synthetic");
