@@ -247,11 +247,15 @@ jobs:
           rm -f android/app/debug.keystore
           keytool -genkeypair -keystore android/app/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=CartWise Internal Preview'
       - name: Set up Android command-line tools
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4.0.4
         with:
           packages: platform-tools
+          log-accepted-android-sdk-licenses: "false"
       - name: Install required Android SDK components
-        run: sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006"
+        run: |
+          sdkmanager --channel=3 --list > /tmp/cartwise-sdk-packages.txt
+          grep -E 'platforms;android-(37|CinnamonBun)|build-tools;37|ndk;27.1.12297006' /tmp/cartwise-sdk-packages.txt || true
+          sdkmanager --channel=3 --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006"
       - name: Assemble release-format ARM64 preview
         working-directory: mobile/android
         run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace --max-workers=2
