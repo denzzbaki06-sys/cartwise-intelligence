@@ -77,3 +77,73 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+
+  production-smoke:
+    name: Production container smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DB_NAME: cartwise_intelligence
+      DB_USERNAME: cartwise_ci_release
+      CORS_ALLOWED_ORIGINS: https://cartwise-ci.example.invalid
+      WEB_PORT: "5178"
+    steps:
+      - uses: actions/checkout@v5
+      - name: Generate isolated smoke-test credentials
+        run: |
+          jwt="$(openssl rand -hex 32)"
+          db="$(openssl rand -hex 24)"
+          echo "::add-mask::$jwt"
+          echo "::add-mask::$db"
+          echo "JWT_SECRET=$jwt" >> "$GITHUB_ENV"
+          echo "DB_PASSWORD=$db" >> "$GITHUB_ENV"
+      - name: Validate production configuration
+        run: |
+          docker compose -f compose.prod.yaml config --quiet
+          if JWT_SECRET= docker compose -f compose.prod.yaml config --quiet; then
+            echo "Missing JWT_SECRET should be rejected"
+            exit 1
+          fi
+      - name: Start isolated production stack
+        run: docker compose -f compose.prod.yaml up --build -d
+      - name: Verify health, isolation, authentication and CORS
+        run: |
+          base="http://127.0.0.1:$WEB_PORT"
+          ready=0
+          for attempt in $(seq 1 90); do
+            if curl --fail --silent --max-time 4 "$base/api/health/ready" | grep -q '"status":"UP"'; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" = 1
+          curl --fail --silent "$base/api/health/live" | grep -q '"status":"UP"'
+          curl --fail --silent "$base/" > /dev/null
+          curl --silent -I "$base/" | grep -qi '^X-Content-Type-Options: nosniff'
+          test "$(curl --silent -o /dev/null -w '%{http_code}' "$base/api/products")" = 401
+          test -z "$(docker compose -f compose.prod.yaml port backend 8080 2>/dev/null || true)"
+          test -z "$(docker compose -f compose.prod.yaml port postgres 5432 2>/dev/null || true)"
+          test "$(curl --silent -o /dev/null -w '%{http_code}' -X OPTIONS \
+            -H "Origin: $CORS_ALLOWED_ORIGINS" -H 'Access-Control-Request-Method: GET' \
+            -H 'Access-Control-Request-Headers: authorization' "$base/api/products")" = 200
+          test "$(curl --silent -o /dev/null -w '%{http_code}' -X OPTIONS \
+            -H 'Origin: https://unknown.example.invalid' -H 'Access-Control-Request-Method: GET' \
+            "$base/api/products")" = 403
+      - name: Reject unsafe signing secret at startup
+        run: |
+          set +e
+          timeout 60s docker compose -f compose.prod.yaml run --rm --no-deps \
+            -e JWT_SECRET=cartwise-intelligence-docker-development-secret-change-me backend > /tmp/cartwise-rejected.log 2>&1
+          status=$?
+          set -e
+          test "$status" -ne 0
+          test "$status" -ne 124
+          grep -q 'Production JWT_SECRET must be a unique random secret' /tmp/cartwise-rejected.log
+      - name: Print smoke logs if a check fails
+        if: failure()
+        run: docker compose -f compose.prod.yaml logs --tail=100
+      - name: Dispose of isolated test containers and volumes
+        if: always()
+        run: docker compose -f compose.prod.yaml down -v --remove-orphans
