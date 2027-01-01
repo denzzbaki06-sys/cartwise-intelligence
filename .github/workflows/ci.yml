@@ -255,7 +255,7 @@ jobs:
         run: |
           sdkmanager --channel=3 --list > /tmp/cartwise-sdk-packages.txt
           grep -E 'platforms;android-(37|CinnamonBun)|build-tools;37|ndk;27.1.12297006' /tmp/cartwise-sdk-packages.txt || true
-          sdkmanager --channel=3 --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006"
+          sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006"
       - name: Assemble release-format ARM64 preview
         working-directory: mobile/android
         run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace --max-workers=2
