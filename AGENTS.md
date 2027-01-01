@@ -4,7 +4,7 @@
 
 - Continue this repository and its existing Git history. Keep the exact name **CartWise Intelligence**, original C brand mark, existing dark editorial identity, and working features. No rebrand, clean-slate rewrite, destructive migration, or unrelated redesign.
 - The product goal is an iOS and Android luxury fashion intelligence application, not just a closet catalog. Keep the React web application working while extending the shared backend and adding mobile capabilities.
-- Consult `docs/product-roadmap.md` and `docs/phase-1-audit.md`. Unimplemented roadmap items are planned features, not release claims.
+- Follow `docs/master-plan-v1.2-scope.md` and `docs/cw-mp-0-repo-inventory.md` for current scope and verified baseline. Consult `docs/product-roadmap.md` and `docs/phase-1-audit.md` as historical context. Unimplemented roadmap items are planned features, not release claims. Do not start deferred work or publish private commercial terms.
 - Preserve the current black/cream/champagne visual language, Playfair Display and DM Sans typography, and animated fashion-orbit motifs. Improve richness and accessibility incrementally. Respect reduced-motion settings; use meaningful haptics and opt-in sound. Never clone another app's visual identity.
 
 ## Repository and delivery

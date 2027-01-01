@@ -1,5 +1,7 @@
 # CartWise Intelligence — expansion roadmap
 
+> Historical roadmap. For current scope and dependency order, follow [Master Plan v1.2 engineering scope](master-plan-v1.2-scope.md) and [CW-MP-0 inventory](cw-mp-0-repo-inventory.md). Earlier proposed phases are not automatic authorization to start new work. Existing implemented features remain supported.
+
 ## Vision and constraints
 
 Build CartWise Intelligence into a premium, mobile-first fashion intelligence application for iOS and Android that helps people decide what to wear, how to shop, how to plan, how to express their style and how to use their existing clothes. **The name, logo, project, existing features, dark luxury visual identity and Git history stay.** Add capabilities, do not replace the existing application. Continue to maintain the web client and its contracts.
