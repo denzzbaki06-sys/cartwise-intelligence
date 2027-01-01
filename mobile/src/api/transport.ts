@@ -1,4 +1,5 @@
-import type { AuthPayload, Registration, User } from "./contracts.ts";
+import type { AuthPayload, Registration, User, WardrobeItem } from "./contracts.ts";
+import { isPrivateMediaEndpoint, readPrivateImage, uploadImagePath } from "./media.ts";
 
 export class HttpError extends Error {
     readonly status: number;
@@ -48,6 +49,8 @@ export interface SessionTransport {
     refresh(refreshToken: string): Promise<AuthPayload>;
     revoke(refreshToken: string): Promise<void>;
     request<T>(path: string, token: string, options?: RequestOptions): Promise<T>;
+    privateImage(path: string, token: string): Promise<string>;
+    uploadPhoto(itemId: number, form: FormData, token: string): Promise<WardrobeItem>;
 }
 
 // All authenticated routes are app-relative API paths, never arbitrary URLs.
@@ -56,28 +59,37 @@ export function apiPath(path: string): string {
     return path;
 }
 
-export function createTransport(base: string, fetcher: typeof fetch = fetch): SessionTransport {
-    async function json<T>(path: string, options: RequestOptions = {}, token?: string): Promise<T> {
+export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
+
+export function createTransport(base: string, fetcher: Fetcher = fetch): SessionTransport {
+    async function withResponse<T>(path: string, init: RequestInit, token: string | undefined, consume: (response: Response) => Promise<T>): Promise<T> {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 15000);
+        const timer = setTimeout(() => controller.abort(), 25000);
         try {
-            const response = await fetcher(base + apiPath(path), {
-                method: options.method ?? "GET",
-                headers: {
-                    Accept: "application/json",
-                    ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
-                    ...(token ? { Authorization: "Bearer " + token } : {}),
-                },
-                body: options.body === undefined ? undefined : JSON.stringify(options.body),
+            const response = await fetcher(base + path, {
+                ...init,
+                headers: { ...init.headers, ...(token ? { Authorization: "Bearer " + token } : {}) },
                 signal: controller.signal,
+                credentials: "omit",
                 redirect: "error",
             });
+            if (response.redirected) throw new Error("Unexpected API redirect.");
             if (!response.ok) throw new HttpError(response.status);
-            if (response.status === 204) return undefined as T;
-            return await response.json() as T;
-        } finally {
-            clearTimeout(timer);
-        }
+            return await consume(response);
+        } catch (error) {
+            controller.abort();
+            throw error;
+        } finally { clearTimeout(timer); }
+    }
+    async function json<T>(path: string, options: RequestOptions = {}, token?: string): Promise<T> {
+        return withResponse(apiPath(path), {
+            method: options.method ?? "GET",
+            headers: {
+                Accept: "application/json",
+                ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+            },
+            body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        }, token, async response => response.status === 204 ? undefined as T : await response.json() as T);
     }
     return {
         login: (email, password) => json("/auth/login", { method: "POST", body: { email, password } }),
@@ -85,5 +97,13 @@ export function createTransport(base: string, fetcher: typeof fetch = fetch): Se
         refresh: refreshToken => json("/auth/refresh", { method: "POST", body: { refreshToken } }),
         revoke: refreshToken => json("/auth/logout", { method: "POST", body: { refreshToken } }),
         request: (path, token, options) => json(path, options, token),
+        privateImage: (path, token) => {
+            if (!isPrivateMediaEndpoint(path)) return Promise.reject(new ConfigurationError());
+            return withResponse(path, { method: "GET", headers: { Accept: "image/jpeg,image/png,image/webp,application/json" } }, token, readPrivateImage);
+        },
+        uploadPhoto: (id, form, token) => withResponse(uploadImagePath(id), {
+            method: "POST", headers: { Accept: "application/json" }, body: form,
+            // Fetch sets the multipart Content-Type boundary itself.
+        }, token, async response => await response.json() as WardrobeItem),
     };
 }

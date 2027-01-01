@@ -1,31 +1,61 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { BackHandler, Pressable, StyleSheet, View } from "react-native";
+import { BackHandler, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { DMSans_400Regular } from "@expo-google-fonts/dm-sans/400Regular";
 import { PlayfairDisplay_500Medium } from "@expo-google-fonts/playfair-display/500Medium";
+import { discardAbandonedPickerResult } from "./api/nativePhoto";
+import { resolveApiBase } from "./api/transport";
 import { createNativeSession } from "./api/native";
 import type { SessionManager } from "./api/session";
 import type { User } from "./api/contracts";
-import { Brand, Copy, GoldButton, Icon, Pending, Problem, type IconName } from "./components/Design";
+import { Brand, Copy, Editorial, FashionOrbit, GoldButton, Icon, Pending, Problem, type IconName } from "./components/Design";
 import AuthScreen from "./screens/AuthScreen";
 import { Account, Home, Stylist, Wardrobe, type Tab } from "./screens/Workspace";
 import { color } from "./theme";
 
 export default function App() {
     const [fonts, fontError] = useFonts({ DM: DMSans_400Regular, Playfair: PlayfairDisplay_500Medium });
-    const [manager] = useState<SessionManager | null>(() => {
+    const preview = process.env.EXPO_PUBLIC_INTERNAL_PREVIEW === "1";
+    const [manager, setManager] = useState<SessionManager | null>(() => {
+        if (preview) return null;
         try { return createNativeSession(); } catch { return null; }
     });
+    useEffect(() => { void discardAbandonedPickerResult(); }, []);
     return <SafeAreaProvider>
         <SafeAreaView style={s.safe}>
             <StatusBar style="light" />
             {!fonts && !fontError ? <View style={s.center}><Pending text="Opening CartWise…" /></View>
+                : !manager && preview ? <PreviewSetup onConnect={setManager} />
                 : !manager ? <View style={s.center}><Brand /><Problem text="A valid CartWise API address is required. Release builds require HTTPS. Configure EXPO_PUBLIC_API_URL and restart the app." /></View>
                 : <SessionRoot manager={manager} />}
         </SafeAreaView>
     </SafeAreaProvider>;
+}
+function PreviewSetup({ onConnect }: { onConnect: (value: SessionManager) => void }) {
+    const [url, setUrl] = useState("");
+    const [error, setError] = useState(false);
+    function connect() {
+        try {
+            const base = resolveApiBase(url, false, "android");
+            if (new URL(base).hostname.endsWith(".invalid")) throw new Error("Placeholder");
+            onConnect(createNativeSession(base));
+        } catch { setError(true); }
+    }
+    return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.setup}>
+        <Brand />
+        <FashionOrbit small />
+        <Editorial style={{ fontSize: 32, lineHeight: 40 }}>Your private fitting room.</Editorial>
+        <Copy>This internal preview is not connected to a hosted server. Enter the HTTPS API address of your own trusted CartWise instance to continue. Only connect to a server you control or trust.</Copy>
+        <Copy style={{ color: color.cream }}>CartWise API address</Copy>
+        <TextInput style={s.input} accessibilityLabel="CartWise API address" autoCapitalize="none" autoCorrect={false}
+            keyboardType="url" placeholder="https://your-server.example/api" placeholderTextColor={color.muted}
+            value={url} onChangeText={value => { setUrl(value); setError(false); }} />
+        {error && <Problem text="Enter a valid HTTPS CartWise API URL ending in /api." />}
+        <GoldButton label="Continue to sign in" icon="arrow-forward-outline" disabled={!url.trim()} onPress={connect} />
+        <Copy style={{ fontSize: 13 }}>The address is not saved. Reopen the preview to select another server. Sign out before switching servers.</Copy>
+    </ScrollView>;
 }
 function SessionRoot({ manager }: { manager: SessionManager }) {
     const state = useSyncExternalStore(manager.subscribe, manager.getSnapshot);
@@ -78,6 +108,8 @@ function Shell({ manager, user }: { manager: SessionManager; user: User }) {
 }
 const s = StyleSheet.create({
     safe: { flex: 1, backgroundColor: color.black },
+    setup: { flexGrow: 1, justifyContent: "center", padding: 24, gap: 16 },
+    input: { minHeight: 54, borderColor: color.line, borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, color: color.cream, backgroundColor: color.surface, fontSize: 16 },
     center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, gap: 20 },
     header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: color.line },
     avatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: color.line, justifyContent: "center", alignItems: "center" },

@@ -2,7 +2,7 @@
   "expo": {
     "name": "CartWise Intelligence",
     "slug": "cartwise-intelligence",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "ios": {
@@ -21,17 +21,27 @@
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.VIBRATE",
-        "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.POST_NOTIFICATIONS"
+      ],
+      "permissions": [
+        "android.permission.CAMERA"
       ]
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a wardrobe photo to preview and upload privately to your CartWise account.",
+          "cameraPermission": "Take a photo of a garment for your private CartWise wardrobe.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "backgroundColor": "#080808",
     "icon": "./assets/icon.png"

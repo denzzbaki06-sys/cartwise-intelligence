@@ -151,12 +151,20 @@ export function createSessionManager(storage: RefreshStorage, transport: Session
         pending = { generation: epoch, promise };
         return promise;
     }
-    async function request<T>(path: string, options?: RequestOptions): Promise<T> {
+    function captureSession(): number {
         if (!active) throw new SessionChangedError();
-        const epoch = generation;
+        return generation;
+    }
+    function assertSession(epoch: number) {
+        requireGeneration(epoch);
+        if (!active) throw new SessionChangedError();
+    }
+    async function authorized<T>(send: (token: string) => Promise<T>, epoch = captureSession()): Promise<T> {
+        assertSession(epoch);
+        if (!active) throw new SessionChangedError();
         const token = active.accessToken;
         try {
-            const result = await transport.request<T>(path, token, options);
+            const result = await send(token);
             requireGeneration(epoch);
             return result;
         } catch (error) {
@@ -166,7 +174,7 @@ export function createSessionManager(storage: RefreshStorage, transport: Session
         const renewed = await refresh(epoch, token);
         requireGeneration(epoch);
         try {
-            const result = await transport.request<T>(path, renewed, options);
+            const result = await send(renewed);
             requireGeneration(epoch);
             return result;
         } catch (error) {
@@ -175,6 +183,16 @@ export function createSessionManager(storage: RefreshStorage, transport: Session
             throw error;
         }
     }
-    return { getSnapshot, subscribe, restore, signIn, register, signOut, request };
+    function request<T>(path: string, options?: RequestOptions) {
+        return authorized(token => transport.request<T>(path, token, options));
+    }
+    function privateImage(path: string) {
+        return authorized(token => transport.privateImage(path, token));
+    }
+    function uploadPhoto(itemId: number, form: FormData, epoch: number) {
+        // The caller captures this lease before opening the camera/picker.
+        return authorized(token => transport.uploadPhoto(itemId, form, token), epoch);
+    }
+    return { getSnapshot, subscribe, restore, signIn, register, signOut, request, privateImage, uploadPhoto, captureSession, assertSession };
 }
 export type SessionManager = ReturnType<typeof createSessionManager>;

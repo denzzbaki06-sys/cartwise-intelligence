@@ -6,6 +6,7 @@ import { HttpError } from "../api/transport";
 import { seasons, occasions, type Dashboard, type Occasion, type Recommendation, type Season, type User, type WardrobeItem } from "../api/contracts";
 import { Copy, Editorial, Empty, FashionOrbit, GoldButton, Icon, Panel, Pending, Problem, type IconName } from "../components/Design";
 import { color } from "../theme";
+import { WardrobePhoto } from "./WardrobePhoto";
 
 export type Tab = "home" | "wardrobe" | "stylist" | "account";
 const label = (value: string) => value.charAt(0) + value.slice(1).toLowerCase().replaceAll("_", " ");
@@ -66,9 +67,8 @@ function Metric({ icon, title, value, onPress }: { icon: IconName; title: string
         : <View style={s.metric} accessible accessibilityLabel={title + ", " + value}>{content}</View>;
 }
 
-function Garment({ item }: { item: WardrobeItem }) {
+function Garment({ item, onPhoto }: { item: WardrobeItem; onPhoto?: () => void }) {
     return <Panel style={s.garment}>
-        {/* Uploaded photos require a dedicated authenticated, non-persistent native media flow. */}
         <LinearGradient colors={["#3b2d20", "#1c1612"]} style={s.garmentTile}>
             <Icon name={item.category === "SHOES" ? "footsteps-outline" : item.category === "BAG" ? "bag-outline" : "shirt-outline"} size={31} />
         </LinearGradient>
@@ -77,18 +77,22 @@ function Garment({ item }: { item: WardrobeItem }) {
             <Copy style={{ color: color.cream, fontSize: 17, fontWeight: "600" }}>{item.name}</Copy>
             <Copy style={{ fontSize: 13 }}>{[item.color, item.season ? label(item.season) : null].filter(Boolean).join(" · ")}</Copy>
             <Copy style={{ fontSize: 12 }}>Worn {item.wearCount} times</Copy>
+            {onPhoto && <Pressable accessibilityRole="button" accessibilityLabel={"View or update photo for " + item.name} onPress={onPhoto} style={{ minHeight: 44, justifyContent: "center" }}>
+                <Copy style={{ color: color.champagne, fontSize: 13 }}>View or update photo</Copy>
+            </Pressable>}
         </View>
     </Panel>;
 }
 export function Wardrobe({ manager }: { manager: SessionManager }) {
     const { data, failure, retry } = useResource<WardrobeItem[]>(manager, "/wardrobe");
     const [query, setQuery] = useState("");
+    const [selected, setSelected] = useState<WardrobeItem | null>(null);
     const items = Array.isArray(data) ? data : [];
     const value = query.trim().toLowerCase();
     const filtered = items.filter(item => [item.name, item.brand, item.category, item.color].some(field => field?.toLowerCase().includes(value)));
-    return <FlatList contentContainerStyle={s.content}
+    return <><FlatList contentContainerStyle={s.content}
         data={filtered} keyExtractor={item => String(item.id)}
-        renderItem={({ item }) => <Garment item={item} />}
+        renderItem={({ item }) => <Garment item={item} onPhoto={() => setSelected(item)} />}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         ListHeaderComponent={<View style={{ gap: 15, marginBottom: 16 }}>
             <Editorial>My wardrobe.</Editorial>
@@ -102,7 +106,9 @@ export function Wardrobe({ manager }: { manager: SessionManager }) {
         ListEmptyComponent={failure || (data && !Array.isArray(data)) ? <Problem text="Your wardrobe could not be loaded." retry={retry} />
             : !data ? <Pending />
             : <Empty title={items.length ? "No matching pieces." : "Your wardrobe awaits."} icon="shirt-outline" text={items.length ? "Try a different search." : "Add pieces in your existing CartWise web wardrobe. They will appear here after syncing."} />}
-    />;
+    />
+        {selected && <WardrobePhoto key={selected.id} manager={manager} item={selected} close={() => setSelected(null)} onUpdated={updated => { setSelected(updated); retry(); }} />}
+    </>;
 }
 
 export function Stylist({ manager }: { manager: SessionManager }) {
@@ -178,7 +184,7 @@ export function Account({ manager, user }: { manager: SessionManager; user: User
         </Panel>
         <Panel>
             <Editorial style={s.sectionTitle}>Your privacy.</Editorial>
-            <Copy>This app stores only the refresh credential in device secure storage. Camera, photos and location permissions are not requested in this phase.</Copy>
+            <Copy>This app stores only the refresh credential in device secure storage. Camera access is requested only when you take a wardrobe photo. Photo selection and upload require your confirmation. Location is not requested.</Copy>
         </Panel>
         <GoldButton label="Sign out" secondary icon="log-out-outline" onPress={() => void manager.signOut()} />
     </ScrollView>;
