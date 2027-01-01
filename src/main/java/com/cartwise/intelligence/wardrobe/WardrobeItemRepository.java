@@ -11,6 +11,10 @@ public interface WardrobeItemRepository
 
     List<WardrobeItem> findAllByUserId(Long userId);
 
+    boolean existsByImageUrlAndUserId(String imageUrl, Long userId);
+
+    boolean existsByImageUrlAndUserIdNot(String imageUrl, Long userId);
+
     List<WardrobeItem> findAllByUserIdAndCategory(
             Long userId,
             ProductCategory category

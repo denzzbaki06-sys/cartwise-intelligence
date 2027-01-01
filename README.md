@@ -29,7 +29,7 @@ It combines a personal wardrobe with transparent, rule-based intelligence so rec
 
 - JWT authentication with refresh tokens
 - Digital wardrobe management with wear tracking and cost-per-wear
-- Local wardrobe image upload and static image serving
+- Local wardrobe image upload and authenticated, owner-only delivery
 - Explainable outfit recommendation engine
 - Personal AI Stylist interface built on the existing recommendation engine
 - Shopping intelligence for purchase decisions
@@ -60,10 +60,11 @@ flowchart TD
     F -->|POST /api/wardrobe/{id}/image| S
     S --> IS[Wardrobe Image Storage Service]
     IS --> FS[Local uploads/wardrobe/]
-    FS -->|GET /uploads/wardrobe/{filename}| F
+    FS -->|read image| IS
+    S -->|authenticated image response| F
 ~~~
 
-Image uploads are validated, stored locally with generated filenames, associated with a wardrobe item, and exposed through a static resource path.
+Image uploads are validated, stored locally with generated filenames, associated with a wardrobe item, and delivered through an authenticated owner-checked endpoint. The existing stored relative URL remains valid with a bearer token.
 
 ## Technology Stack
 
@@ -117,7 +118,7 @@ Image uploads are validated, stored locally with generated filenames, associated
 
 ## API Overview
 
-All API paths below are implemented by the current controllers. Except for authentication routes and public wardrobe image delivery, API routes require a valid access token.
+All API paths below are implemented by the current controllers. Except for authentication routes, API routes require a valid access token. Wardrobe image delivery also requires authentication and ownership.
 
 | Module | Method | Endpoint | Purpose |
 | --- | --- | --- | --- |
@@ -131,7 +132,8 @@ All API paths below are implemented by the current controllers. Except for authe
 | Wardrobe | GET / POST | /api/wardrobe | List or add wardrobe items |
 | Wardrobe | POST | /api/wardrobe/{id}/wear | Record an item wear |
 | Wardrobe | POST | /api/wardrobe/{id}/image | Upload a JPEG, PNG, or WEBP image |
-| Wardrobe | GET | /uploads/wardrobe/{filename} | Serve an uploaded wardrobe image |
+| Wardrobe | GET | /uploads/wardrobe/{filename} | Serve an uploaded wardrobe image to its authenticated owner |
+| Wardrobe | GET | /api/wardrobe/images/{filename} | Owner-only image delivery alias for API clients |
 | Outfit | POST | /api/outfits/recommend | Generate an explainable outfit recommendation |
 | Stylist | POST | /api/stylist/recommend | Generate a personal stylist recommendation |
 | Shopping | POST | /api/shopping/analyze | Analyse a potential purchase |
@@ -148,11 +150,11 @@ All API paths below are implemented by the current controllers. Except for authe
 - Passwords are hashed with BCrypt.
 - The application uses stateless Spring Security sessions.
 - All non-authentication API routes are protected by default.
-- Uploaded wardrobe images are served publicly so the browser can render them; image upload itself remains authenticated.
+- Uploaded wardrobe images require authentication, persistent registered ownership and a current wardrobe link. The web UI requests private images through the authenticated API and uses temporary object URLs. Private image responses are not cached.
 - Wardrobe image uploads enforce ownership checks. A signed-in user cannot upload an image to another user's wardrobe item.
-- Accepted image types are JPEG, PNG, and WEBP, with a 5 MB application limit.
+- Accepted image types are JPEG, PNG, and WEBP, with a 5 MB application limit and matching file-signature checks.
 - CORS is configured for the local Vite development origins.
-- The domain includes CUSTOMER, STORE_MANAGER, and ADMIN roles, and the JWT filter exposes the corresponding authority in the security context. Current route access is authenticated by default rather than split into per-role route policies.
+- The domain includes CUSTOMER, STORE_MANAGER, and ADMIN roles, and the JWT filter exposes the corresponding authority in the security context. Admin routes require ADMIN; other routes require authentication, and user-owned image delivery additionally verifies ownership. Catalog role/ownership policy is a separate follow-up.
 
 ### Secrets
 
@@ -162,7 +164,7 @@ Never commit production secrets. The application reads JWT_SECRET from the envir
 
 ## Database
 
-PostgreSQL is the persistence layer, with schema evolution managed by Flyway. The repository currently contains migrations **V1 through V10** for users, refresh tokens, products, wardrobe items, wishlist items, monthly budgets, and purchases.
+PostgreSQL is the persistence layer, with schema evolution managed by Flyway. The repository currently contains migrations **V1 through V11** for users, refresh tokens, products, wardrobe items, private image ownership, wishlist items, monthly budgets, and purchases.
 
 Key relationships include:
 
@@ -183,7 +185,7 @@ The current test suite covers:
 - WardrobeImageStorageService
 - WardrobeImageUploadService
 
-The wardrobe image tests cover valid storage, unsupported content types, missing wardrobe items, and attempts to upload to another user's item.
+The wardrobe image tests cover valid storage, unsupported or mismatched content types, missing wardrobe items, and attempts to upload to another user's item. Private media integration tests cover unauthenticated requests, owner and non-owner retrieval, ambiguous legacy references, and admin authorization.
 
 ## Run Locally
 

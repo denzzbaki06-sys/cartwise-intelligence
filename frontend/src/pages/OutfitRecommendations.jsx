@@ -4,6 +4,7 @@ import {
     Moon, RotateCw, Shirt, Sparkles, Sun, WandSparkles,
 } from "lucide-react";
 import api from "../api/axios";
+import WardrobeImage from "../components/WardrobeImage";
 
 const seasons = [
     { value: "SPRING", label: "Spring", icon: Sun },
@@ -242,7 +243,7 @@ function LookItem({ item }) {
     return (
         <article className="look-item">
             <div className="look-item-image">
-                {item.imageUrl ? <img src={item.imageUrl} alt={item.name} /> : <ItemPlaceholder category={item.category} />}
+                <WardrobeImage imageUrl={item.imageUrl} alt={item.name} fallback={<ItemPlaceholder category={item.category} />} />
                 <span>{item.category || "WARDROBE"}</span>
             </div>
             <div className="look-item-copy">

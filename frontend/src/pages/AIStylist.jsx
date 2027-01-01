@@ -12,6 +12,7 @@ import {
     WandSparkles,
 } from "lucide-react";
 import api from "../api/axios";
+import WardrobeImage from "../components/WardrobeImage";
 
 const seasons = [
     { value: "SPRING", label: "Spring", icon: Sun },
@@ -310,7 +311,7 @@ function StyleItem({ item }) {
     return (
         <article className="ai-style-item">
             <div className="ai-style-image">
-                {item.imageUrl ? <img src={item.imageUrl} alt={item.name || "Wardrobe item"} /> : <div className="ai-style-placeholder"><Sparkles size={19} /></div>}
+                <WardrobeImage imageUrl={item.imageUrl} alt={item.name || "Wardrobe item"} fallback={<div className="ai-style-placeholder"><Sparkles size={19} /></div>} />
                 <span>{item.category || "WARDROBE"}</span>
             </div>
             <div className="ai-style-copy">

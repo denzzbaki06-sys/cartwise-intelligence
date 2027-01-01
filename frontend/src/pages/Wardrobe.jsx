@@ -14,7 +14,8 @@ import {
     TrendingDown,
     X,
 } from "lucide-react";
-import api, { backendOrigin } from "../api/axios";
+import api from "../api/axios";
+import useWardrobeImage from "../hooks/useWardrobeImage";
 
 const categories = [
     "ALL",
@@ -67,14 +68,6 @@ function getRequestMessage(error, fallback) {
     }
 
     return fallback;
-}
-
-function resolveImageUrl(imageUrl) {
-    if (!imageUrl) return "";
-    if (/^https?:\/\//i.test(imageUrl)) return imageUrl;
-    return imageUrl.startsWith("/")
-        ? backendOrigin + imageUrl
-        : backendOrigin + "/" + imageUrl;
 }
 
 function Wardrobe() {
@@ -643,7 +636,8 @@ function WardrobeCard({ item, isFavorite, onFavorite, onImageUploaded }) {
                 ? purchasePrice / wearCount
                 : null;
 
-    const imageSource = localPreview || resolveImageUrl(item.imageUrl);
+    const storedImage = useWardrobeImage(item.imageUrl);
+    const imageSource = localPreview || storedImage;
     const showImage = imageSource && failedImageSource !== imageSource;
 
     useEffect(() => {
@@ -705,6 +699,7 @@ function WardrobeCard({ item, isFavorite, onFavorite, onImageUploaded }) {
                     <img
                         src={imageSource}
                         alt={item.name || "Wardrobe item"}
+                        referrerPolicy="no-referrer"
                         onError={() => setFailedImageSource(imageSource)}
                     />
                 ) : (

@@ -1,0 +1,14 @@
+# Phase 2A.2 — Private wardrobe photos and administrator authorization
+
+This bounded change keeps existing wardrobe records, image URL format, upload endpoint, public external image URLs and the visual design. It replaces public static delivery with authenticated media delivery and a shared browser image loader. An additive V11 Flyway migration creates persistent image ownership and backfills unambiguous canonical legacy references. No existing migration is edited, and no permanent deletion or UI restyling is included.
+
+- Both the historical uploaded-image URL and API alias require a valid access token. Only the registered image owner with a current wardrobe link can retrieve a generated file; missing/non-owned/ambiguous images are not disclosed. Replacing a photo cannot transfer the old object's ownership.
+- The new item request accepts HTTP(S) external image links or no image; server-generated private references can only be assigned by the authenticated upload workflow. Existing canonical relative upload URLs are not rewritten. V11 does not assign ownership to ambiguous legacy references, and later reference changes cannot give them ownership. Unambiguous legacy references are evidence-based, not independently verified historical provenance.
+- Size/type and matching file signatures are checked; generated filenames are strictly constrained. Images cannot be served from arbitrary filenames, symbolic links or outside the configured directory. Private image responses specify no-store and nosniff.
+- Wardrobe, AI Stylist and Outfit Intelligence render authorized binary responses through object URLs with cancellation and cleanup, retaining the original image and fallback UI. External images do not receive bearer authorization.
+- Administrative routes require ADMIN. User-owned uploads continue enforcing ownership. Existing shared product catalog behavior is intentionally retained until a separate catalog ownership/role migration is designed.
+- New real HTTP integration tests cover anonymous/owner/non-owner requests, cache headers, existing and new URLs, private-link forgery prevention, legacy ambiguity, and customer/store-manager/admin authorization.
+
+## Remaining before production
+
+This is access-control and signature validation, not a full image decoder, malware scanner, metadata scrubber, cloud object storage solution or forensic provenance audit. Legacy images that were already copied or cached before the fix cannot be recalled. Old replaced/unlinked objects remain inaccessible but are not automatically deleted; authenticated deletion/retention, backup/restore, consent and storage migration need their own work. Web cross-tab session synchronization, encrypted mobile credential storage, production configuration and rate limits remain follow-ups. Real browser/device visual regression and production deployment are not part of this PR.
