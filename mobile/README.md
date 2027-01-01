@@ -1,0 +1,40 @@
+# CartWise Intelligence — mobile
+
+Native iOS and Android client in the existing CartWise repository. Expo SDK 58 / React Native 0.88 / TypeScript; the Java API and React web client remain unchanged.
+
+## Local development
+
+Requirements: Node 22.13+, npm, running CartWise backend, Expo-compatible device/development client or emulator. Native Android builds need Android SDK and Java tooling; iOS native builds require macOS and Xcode.
+
+```sh
+cd mobile
+npm ci
+npm start
+```
+
+The development default is `http://10.0.2.2:8080/api` on Android emulator, `http://localhost:8080/api` on iOS simulator; adjust to port 8081 for the Docker backend published on that port. On a physical device, use a reachable HTTPS server or local private development address where its native transport policy permits HTTP. An actual HTTPS backend is required in release, and the runtime refuses non-HTTPS release URLs. Copy `.env.example` to `.env` and replace the placeholder with your own URL. The API address is public bundler configuration, not a credential. Do not point the release to a placeholder or include secrets.
+
+```sh
+npm test
+npm run typecheck
+npm run check:dependencies
+EXPO_PUBLIC_API_URL=https://cartwise.example.invalid/api npm run export:native
+npx expo prebuild --no-install --platform android
+# On macOS, generate and build native iOS:
+npx expo prebuild --no-install --platform ios
+npm run android
+npm run ios
+```
+
+Export creates JavaScript/Hermes bundles for each platform, **not** signed APK/IPA binaries or a published app. The synthetic CI URL is not a working backend. Generated native directories and exports are ignored; source of truth is app.json and the pinned dependency lockfile. The provisional native identifiers are `com.cartwise.intelligence`; verify availability/ownership before distribution. No store accounts or signing credentials are configured.
+
+## Implemented now
+
+- Native email login and registration, secure refresh-token persistence and memory-only access token, single-flight rotation, local-first logout, guarded session restoration.
+- Home dashboard counts and wardrobe rotation from the existing server, read-only wardrobe browsing/search, rule-based Stylist season/occasion recommendations from actual wardrobe items, account and logout.
+- Native safe-area layout, original C-in-circle identity and Playfair Display/DM Sans, restrained black/cream/champagne editorial theme, responsive flexible cards, motion respecting reduced-motion preference and foreground state.
+- No camera, photo library, location or notification permissions requested by application code. Private wardrobe images are not loaded or cached by this first mobile shell; native protected media, capture, upload, editing and other modules will be added incrementally. Existing web functionality remains available.
+
+## Verification and limitations
+
+The TypeScript session/transport tests use synthetic data. The CI container smoke exercises the same mobile API client against an isolated real backend with generated accounts and garments, not a native UI. Native export checks both platforms. Android/iOS native signing, emulator and real-device behavior, secure-storage lifecycle, accessibility and screen layouts still need device testing. No public release, paid provider, real AI model, real payment, or production data migration is part of this workspace.
