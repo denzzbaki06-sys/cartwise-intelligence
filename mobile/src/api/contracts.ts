@@ -25,6 +25,14 @@ export type WardrobeItem = {
     season: string;
     wearCount: number;
     imageUrl: string | null;
+    size?: string | null;
+    purchasePrice?: number | null;
+    currency?: string | null;
+    purchaseDate?: string | null;
+    lastWornAt?: string | null;
+    costPerWear?: number | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
 };
 export const seasons = ["SPRING", "SUMMER", "AUTUMN", "WINTER"] as const;
 export const occasions = ["CASUAL", "WORK", "DATE", "FORMAL", "PARTY", "EVENING", "TRAVEL"] as const;

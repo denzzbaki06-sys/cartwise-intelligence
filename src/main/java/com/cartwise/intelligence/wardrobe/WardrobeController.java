@@ -2,6 +2,7 @@ package com.cartwise.intelligence.wardrobe;
 
 import com.cartwise.intelligence.product.ProductCategory;
 import com.cartwise.intelligence.wardrobe.dto.WardrobeItemRequest;
+import com.cartwise.intelligence.wardrobe.dto.WardrobeMetadataRequest;
 import com.cartwise.intelligence.wardrobe.dto.WardrobeItemResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -52,6 +53,15 @@ public class WardrobeController {
                         season
                 )
         );
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<WardrobeItemResponse> updateMetadata(
+            Authentication authentication,
+            @PathVariable Long id,
+            @Valid @RequestBody WardrobeMetadataRequest request
+    ) {
+        return ResponseEntity.ok(wardrobeService.updateMetadata(authentication.getName(), id, request));
     }
 
     @PostMapping("/{id}/wear")

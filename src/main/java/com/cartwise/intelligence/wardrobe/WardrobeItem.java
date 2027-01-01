@@ -3,12 +3,14 @@ package com.cartwise.intelligence.wardrobe;
 import com.cartwise.intelligence.product.ProductCategory;
 import com.cartwise.intelligence.user.User;
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
+@DynamicUpdate // Metadata, image replacement and wear events must not overwrite each other's unchanged columns.
 @Table(name = "wardrobe_items")
 public class WardrobeItem {
 
@@ -108,6 +110,20 @@ public class WardrobeItem {
     @PreUpdate
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
+    }
+
+    public void updateMetadata(String name, String brand, ProductCategory category, String color,
+                               String size, Season season, BigDecimal purchasePrice, String currency,
+                               LocalDate purchaseDate) {
+        this.name = name;
+        this.brand = brand;
+        this.category = category;
+        this.color = color;
+        this.size = size;
+        this.season = season;
+        this.purchasePrice = purchasePrice;
+        this.currency = currency;
+        this.purchaseDate = purchaseDate;
     }
 
     public void markAsWorn() {
