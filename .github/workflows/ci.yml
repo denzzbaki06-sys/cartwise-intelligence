@@ -203,4 +203,74 @@ jobs:
           test -f android/app/src/main/AndroidManifest.xml
           test -n "$(find ios -name '*.xcodeproj' -print -quit)"
           grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
-          grep -q 'android.permission.CAMERA" tools:node="remove"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.CAMERA"' android/app/src/main/AndroidManifest.xml
+          if grep -q 'android.permission.CAMERA" tools:node="remove"' android/app/src/main/AndroidManifest.xml; then exit 1; fi
+          for permission in RECORD_AUDIO ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION READ_EXTERNAL_STORAGE READ_MEDIA_IMAGES READ_MEDIA_VIDEO; do
+            grep -q "android.permission.$permission\" tools:node=\"remove\"" android/app/src/main/AndroidManifest.xml
+          done
+          grep -q 'NSCameraUsageDescription' ios/*/Info.plist
+          grep -q 'NSPhotoLibraryUsageDescription' ios/*/Info.plist
+
+
+  android-preview:
+    name: Android internal preview APK
+    if: github.event_name == 'pull_request'
+    needs: mobile
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_INTERNAL_PREVIEW: "1"
+      EXPO_PUBLIC_API_URL: https://cartwise-ci.example.invalid/api
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Generate isolated preview package
+        run: |
+          node -e 'const fs=require("node:fs");const p=JSON.parse(fs.readFileSync("app.json","utf8"));p.expo.android.package+=".preview";fs.writeFileSync("app.json",JSON.stringify(p,null,2)+"\n")'
+          npx expo prebuild --no-install --platform android
+          grep -q 'applicationId.*com.cartwise.intelligence.preview' android/app/build.gradle
+          # Disposable internal key; never upload it or use it for store releases.
+          rm -f android/app/debug.keystore
+          keytool -genkeypair -keystore android/app/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=CartWise Internal Preview'
+      - name: Install required Android SDK components
+        run: sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006"
+      - name: Assemble release-format ARM64 preview
+        working-directory: mobile/android
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace --max-workers=2
+      - name: Verify signature, package, architecture and embedded JS
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$apk" > /tmp/cartwise-apk-badging.txt
+          grep -q "package: name='com.cartwise.intelligence.preview'" /tmp/cartwise-apk-badging.txt
+          grep -q "native-code: 'arm64-v8a'" /tmp/cartwise-apk-badging.txt
+          unzip -l "$apk" > /tmp/cartwise-apk-entries.txt
+          grep -q 'assets/index.android.bundle' /tmp/cartwise-apk-entries.txt
+          mkdir -p preview
+          cp "$apk" preview/CartWise-Intelligence-preview-arm64.apk
+          cd preview
+          sha256sum CartWise-Intelligence-preview-arm64.apk > SHA256SUMS.txt
+      - name: Upload temporary internal APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CartWise-Intelligence-Android-preview
+          path: |
+            mobile/preview/CartWise-Intelligence-preview-arm64.apk
+            mobile/preview/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7

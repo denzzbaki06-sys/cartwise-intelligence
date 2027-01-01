@@ -29,6 +29,8 @@ function fixture(initial: string | null = null, overrides: Partial<SessionTransp
         register: async () => user,
         revoke: async token => { revoked.push(token); },
         request: async <T>() => ({ ok: true }) as T,
+        privateImage: async () => "data:image/png;base64,synthetic",
+        uploadPhoto: async () => { throw new Error("Unexpected upload"); },
         ...overrides,
     };
     return { manager: createSessionManager(storage, transport), storage, transport, persisted, revoked, stored: () => stored };
@@ -186,4 +188,48 @@ test("a refresh for a different account cannot replace the authenticated user", 
     assert.equal(f.manager.getSnapshot().phase, "signedOut");
     assert.equal(f.stored(), null);
     assert.ok(f.revoked.includes("synthetic-refresh-2"));
+});
+
+test("a selected wardrobe photo cannot upload under a later login", async () => {
+    let calls = 0;
+    const f = fixture(null, { uploadPhoto: async () => { calls++; throw new Error("Unexpected upload"); } });
+    await signIn(f);
+    const lease = f.manager.captureSession();
+    await f.manager.signOut();
+    await f.manager.signIn(user.email, "synthetic-password");
+    await assert.rejects(f.manager.uploadPhoto(1, new FormData(), lease), SessionChangedError);
+    assert.equal(calls, 0);
+});
+
+test("an in-flight private photo is discarded after logout", async () => {
+    const gate = deferred<string>();
+    const f = fixture(null, { privateImage: async () => gate.promise });
+    await signIn(f);
+    const pending = f.manager.privateImage("/wardrobe/images/synthetic");
+    const rejected = assert.rejects(pending, SessionChangedError);
+    await f.manager.signOut();
+    gate.resolve("data:image/png;base64,synthetic");
+    await rejected;
+});
+
+test("private photo retrieval uses the shared refresh path, and retries only for 401", async () => {
+    let refreshes = 0;
+    const f = fixture(null, {
+        refresh: async () => { refreshes++; return credentials(2); },
+        privateImage: async (_, token) => {
+            if (token === credentials(1).accessToken) throw new HttpError(401);
+            return "data:image/png;base64,synthetic";
+        },
+    });
+    await signIn(f);
+    await Promise.all([f.manager.privateImage("/a"), f.manager.privateImage("/b")]);
+    assert.equal(refreshes, 1);
+});
+
+test("upload with an uncertain network outcome is not repeated automatically", async () => {
+    let calls = 0;
+    const f = fixture(null, { uploadPhoto: async () => { calls++; throw new Error("network failure"); } });
+    await signIn(f);
+    await assert.rejects(f.manager.uploadPhoto(1, new FormData(), f.manager.captureSession()), /network failure/);
+    assert.equal(calls, 1);
 });

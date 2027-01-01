@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createSessionManager, type RefreshStorage } from "../src/api/session.ts";
 import { createTransport, HttpError, resolveApiBase } from "../src/api/transport.ts";
+import { privateMediaPath } from "../src/api/media.ts";
 import type { Dashboard, Recommendation, WardrobeItem } from "../src/api/contracts.ts";
 
 const base = resolveApiBase(process.env.CARTWISE_SMOKE_API_URL, true, "ios");
@@ -43,6 +44,19 @@ for (const category of ["TOP", "BOTTOM", "SHOES"]) {
         method: "POST", body: { name: "Synthetic " + category, category, season: "SUMMER", color: "Black" },
     }));
 }
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==", "base64");
+const form = new FormData();
+form.append("file", new Blob([new Uint8Array(png)], { type: "image/png" }), "synthetic.png");
+const photoItem = await manager.uploadPhoto(created[0].id, form, manager.captureSession());
+assert.equal(photoItem.id, created[0].id);
+const photoPath = privateMediaPath(photoItem.imageUrl);
+assert.ok(photoPath);
+assert.equal(await manager.privateImage(photoPath), "data:image/png;base64," + png.toString("base64"));
+const otherEmail = "mobile-other-" + randomUUID() + "@example.invalid";
+await transport.register({ firstName: "Other", lastName: "Synthetic", email: otherEmail, password });
+const other = await transport.login(otherEmail, password);
+await assert.rejects(transport.privateImage(photoPath, other.accessToken), error => error instanceof HttpError && [403, 404].includes(error.status));
+await transport.revoke(other.refreshToken);
 const dashboard = await manager.request<Dashboard>("/dashboard");
 assert.equal(dashboard.wardrobeItemCount, 3);
 const wardrobe = await manager.request<WardrobeItem[]>("/wardrobe");
@@ -58,4 +72,4 @@ await Promise.all(revocations);
 assert.equal(stored, null);
 assert.equal(manager.getSnapshot().phase, "signedOut");
 await assert.rejects(transport.refresh(current), error => error instanceof HttpError && [400, 401, 403].includes(error.status));
-console.log("Mobile API smoke: register, login, restore/rotate, dashboard, wardrobe, stylist and logout verified.");
+console.log("Mobile API smoke: register, login, restore/rotate, dashboard, wardrobe, owner-only media upload/download, cross-account denial, stylist and logout verified.");
