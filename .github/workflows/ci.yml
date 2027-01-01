@@ -90,6 +90,10 @@ jobs:
       WEB_PORT: "5178"
     steps:
       - uses: actions/checkout@v5
+      - name: Set up Node.js for mobile contract smoke
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
       - name: Generate isolated smoke-test credentials
         run: |
           jwt="$(openssl rand -hex 32)"
@@ -141,6 +145,8 @@ jobs:
           test "$(curl --silent -o /dev/null -w '%{http_code}' -X OPTIONS \
             -H 'Origin: https://unknown.example.invalid' -H 'Access-Control-Request-Method: GET' \
             "$base/api/products")" = 403
+      - name: Verify mobile API client against isolated backend
+        run: CARTWISE_SMOKE_API_URL="http://127.0.0.1:$WEB_PORT/api" node --experimental-strip-types mobile/scripts/api-smoke.ts
       - name: Reject unsafe signing secret at startup
         run: |
           set +e
@@ -157,3 +163,44 @@ jobs:
       - name: Dispose of isolated test containers and volumes
         if: always()
         run: docker compose -f compose.prod.yaml down -v --remove-orphans
+
+
+  mobile:
+    name: Mobile TypeScript and native export
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_API_URL: https://cartwise-ci.example.invalid/api
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Node.js LTS
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Validate Expo bundled dependency compatibility
+        run: EXPO_OFFLINE=1 npm run check:dependencies
+      - name: Check TypeScript
+        run: npm run typecheck
+      - name: Test mobile session and transport
+        run: npm test
+      - name: Export Android and iOS bundles
+        run: |
+          EXPO_OFFLINE=1 npm run export:native
+          test -n "$(find dist/_expo/static/js/android -name '*.hbc' -print -quit)"
+          test -n "$(find dist/_expo/static/js/ios -name '*.hbc' -print -quit)"
+      - name: Generate Android and iOS native projects
+        run: |
+          npx expo prebuild --no-install --platform android
+          npx expo prebuild --no-install --platform ios
+          test -f android/app/src/main/AndroidManifest.xml
+          test -n "$(find ios -name '*.xcodeproj' -print -quit)"
+          grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.CAMERA" tools:node="remove"' android/app/src/main/AndroidManifest.xml

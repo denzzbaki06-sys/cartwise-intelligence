@@ -99,6 +99,10 @@ Image uploads are validated, stored locally with generated filenames, associated
 - Mockito
 - Spring Boot test starters
 
+## Native mobile client
+
+The separate [mobile workspace](mobile/README.md) uses React Native/Expo and TypeScript with the existing Java API, original CartWise palette, and platform secure refresh-token storage. Phase 2B begins with authenticated navigation, data-backed dashboard, read-only wardrobe browsing and the existing rule-based Stylist. It does not replace the web client. Native installation/device testing and later features remain follow-up work.
+
 ## Application Modules
 
 | Module | Description |
@@ -260,7 +264,7 @@ Do not place production credentials, tokens, or cloud keys in source control.
     ├── frontend/
     │   ├── src/
     │   └── public/
-    ├── compose.yaml
+    ├── mobile/\n    ├── compose.yaml
     ├── pom.xml
     ├── mvnw
     └── README.md
