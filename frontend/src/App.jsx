@@ -16,6 +16,7 @@ import {
     ChevronRight,
     WandSparkles,
     Crown,
+    Users,
 } from "lucide-react";
 import {
     BrowserRouter,
@@ -40,6 +41,8 @@ import Budget from "./pages/Budget";
 import Analytics from "./pages/Analytics";
 import AIStylist from "./pages/AIStylist";
 import Membership from "./pages/Membership";
+import Social from "./pages/Social";
+import useSocialPreview from "./hooks/useSocialPreview";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { endSession } from "./api/axios";
 
@@ -114,6 +117,10 @@ function AppShell() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const location = useLocation();
     const navigate = useNavigate();
+    const socialPreview = useSocialPreview();
+    const groups = socialPreview.phase === "ready"
+        ? [...navigation.slice(0, 3), { section: "SOCIAL", items: [{ label: "Social", path: "/social", icon: Users }] }, ...navigation.slice(3)]
+        : navigation;
 
     function logout() {
         // Clear locally immediately; revoke the refresh token on the server.
@@ -159,7 +166,7 @@ function AppShell() {
                 </div>
 
                 <nav className="sidebar-navigation">
-                    {navigation.map((group) => (
+                    {groups.map((group) => (
                         <div
                             className={
                                 group.accent
@@ -277,6 +284,11 @@ function AppShell() {
                         <Route path="budget" element={<Budget />} />
                         <Route path="analytics" element={<Analytics />} />
                         <Route path="membership" element={<Membership />} />
+                        <Route path="social" element={socialPreview.phase === "ready"
+                            ? <Social key={socialPreview.generation} generation={socialPreview.generation} />
+                            : socialPreview.phase === "checking"
+                                ? <p role="status">Verifying social preview…</p>
+                                : <Navigate to="/" replace />} />
 
                         <Route
                             path="*"
@@ -343,6 +355,7 @@ function getPageTitle(pathname) {
         "/budget": "Budget",
         "/analytics": "Analytics",
         "/membership": "Membership",
+        "/social": "Social",
     };
 
     return titles[pathname] || "Dashboard";
