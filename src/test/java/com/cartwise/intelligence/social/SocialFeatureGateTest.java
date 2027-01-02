@@ -7,7 +7,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SocialFeatureGateTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(SocialController.class, SocialService.class, SocialRepository.class);
+            .withUserConfiguration(SocialController.class, SocialSafetyController.class, SocialService.class,
+                    SocialRepository.class, SocialSafetyRepository.class);
 
     @Test
     void defaultDisabledEvenWithoutDatabaseComponents() {
@@ -15,6 +16,8 @@ class SocialFeatureGateTest {
             assertTrue(context.getBeansOfType(SocialController.class).isEmpty());
             assertTrue(context.getBeansOfType(SocialService.class).isEmpty());
             assertTrue(context.getBeansOfType(SocialRepository.class).isEmpty());
+            assertTrue(context.getBeansOfType(SocialSafetyController.class).isEmpty());
+            assertTrue(context.getBeansOfType(SocialSafetyRepository.class).isEmpty());
         });
     }
 
@@ -26,6 +29,8 @@ class SocialFeatureGateTest {
                     assertTrue(context.getBeansOfType(SocialController.class).isEmpty());
                     assertTrue(context.getBeansOfType(SocialService.class).isEmpty());
                     assertTrue(context.getBeansOfType(SocialRepository.class).isEmpty());
+                    assertTrue(context.getBeansOfType(SocialSafetyController.class).isEmpty());
+                    assertTrue(context.getBeansOfType(SocialSafetyRepository.class).isEmpty());
                 });
     }
 }

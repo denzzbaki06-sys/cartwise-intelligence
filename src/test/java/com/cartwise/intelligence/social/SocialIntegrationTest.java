@@ -31,6 +31,7 @@ class SocialIntegrationTest {
     @LocalServerPort int port;
     @Autowired UserService users;
     @Autowired JdbcTemplate jdbc;
+    @Autowired SocialService social;
 
     @Test
     void profilesAreOptInHiddenByDefaultAndNeverExposeAccountMetadata() throws Exception {
@@ -155,6 +156,165 @@ class SocialIntegrationTest {
             assertEquals(400, send("PUT", BASE + "/me/profile", b.token, "{\"handle\":\"abc\",\"displayName\":\"Example\"}").statusCode());
             assertTrue(send("GET", BASE + "/me/profile", a.token, null).body().contains(a.handle));
         } finally { clean(a,b); }
+    }
+
+    @Test
+    void muteRemainsOwnerOnlyDoesNotUnfollowAndCanBeRemovedAfterBlock() throws Exception {
+        Person a = person(), b = person(), c = person();
+        try {
+            for (Person person : new Person[]{a,b,c}) assertEquals(200, save(person, "PUBLIC", true, "Synthetic bio").statusCode());
+            assertEquals(200, follow(a,b).statusCode());
+            assertEquals(401, send("POST", profile(b) + "/mute", null, null).statusCode());
+            assertEquals(400, send("POST", profile(a) + "/mute", a.token, null).statusCode());
+            assertEquals(204, send("POST", profile(b) + "/mute", a.token, null).statusCode());
+            assertEquals(204, send("POST", profile(b) + "/mute", a.token, null).statusCode());
+            assertEquals(1, actionUsed(a,"MUTE"));
+            assertEquals(1, followers(b));
+            assertTrue(send("GET", BASE + "/me/mutes", a.token, null).body().contains(b.handle));
+            assertFalse(send("GET", BASE + "/me/mutes?userId=" + a.user.id(), c.token, null).body().contains(b.handle));
+            assertFalse(getProfile(b,a).body().toLowerCase(java.util.Locale.ROOT).contains("mute"));
+            assertEquals(204, send("POST", profile(a) + "/block", b.token, null).statusCode());
+            var hiddenMute = send("GET", BASE + "/me/mutes", a.token, null);
+            assertTrue(hiddenMute.body().contains(b.handle));
+            assertFalse(hiddenMute.body().contains("Synthetic style"));
+            assertEquals(204, send("DELETE", profile(b) + "/mute", a.token, null).statusCode());
+            assertFalse(send("GET", BASE + "/me/mutes", a.token, null).body().contains(b.handle));
+            assertEquals(404, send("POST", profile(b) + "/mute", a.token, null).statusCode());
+        } finally { clean(a,b,c); }
+    }
+
+    @Test
+    void reportsArePrivateDeduplicatedAndOnlyCurrentAdminsCanTriage() throws Exception {
+        Person a = person(), b = person(), staff = person(), admin = person();
+        try {
+            assertEquals(200, save(a, "PUBLIC", true, "Reporter").statusCode());
+            assertEquals(200, save(b, "PRIVATE", false, "Secret Target Bio").statusCode());
+            String report = "{\"reason\":\"SPAM\"}";
+            String target = profile(b) + "/report";
+            String queue = "/api/admin/social/reports";
+            assertEquals(401, send("POST", target, null, report).statusCode());
+            assertEquals(404, send("POST", target, a.token, report).statusCode());
+            assertEquals(400, send("POST", profile(a) + "/report", a.token, report).statusCode());
+            assertEquals(200, save(b, "PRIVATE", true, "Secret Target Bio").statusCode());
+            assertEquals(400, send("POST", target, a.token, "{}").statusCode());
+            // Reporting after your own block remains possible without reopening contact.
+            assertEquals(204, send("POST", profile(b) + "/block", a.token, null).statusCode());
+            assertEquals(204, send("POST", target, a.token, report).statusCode());
+            assertEquals(204, send("POST", target, a.token, "{\"reason\":\"HARASSMENT\"}").statusCode());
+            assertEquals(1, actionUsed(a,"REPORT"));
+            Long id = jdbc.queryForObject("SELECT id FROM social_reports WHERE reporter_id = ? AND target_id = ? AND status = 'OPEN'",
+                    Long.class, a.user.id(), b.user.id());
+            assertNotNull(id);
+            assertEquals("SPAM", jdbc.queryForObject("SELECT reason FROM social_reports WHERE id = ?", String.class, id));
+            assertEquals(403, send("GET", queue, a.token, null).statusCode());
+            // Service-level authorization is independent of the HTTP role matcher.
+            assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                    () -> social.reportQueue(a.user.email(), null, 1));
+            assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                    () -> social.reviewReport(a.user.email(), id,
+                            new SocialSafetyModels.ReviewRequest(SocialSafetyPolicy.ReviewDecision.REVIEWED)));
+            jdbc.update("UPDATE users SET role = 'STORE_MANAGER' WHERE id = ?", staff.user.id());
+            String staffToken = users.login(new LoginRequest(staff.user.email(), PASSWORD)).accessToken();
+            assertEquals(403, send("GET", queue, staffToken, null).statusCode());
+            assertEquals(403, send("POST", queue + "/" + id + "/review", staffToken, "{\"decision\":\"REVIEWED\"}").statusCode());
+            jdbc.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", admin.user.id());
+            String adminToken = users.login(new LoginRequest(admin.user.email(), PASSWORD)).accessToken();
+            var listing = send("GET", queue + "?after=" + (id - 1) + "&limit=1", adminToken, null);
+            assertEquals(200, listing.statusCode(), listing.body());
+            assertTrue(listing.body().contains(b.handle));
+            assertTrue(listing.body().contains("SPAM"));
+            assertFalse(listing.body().contains(a.handle));
+            assertFalse(listing.body().contains(a.user.email()));
+            assertFalse(listing.body().contains("Secret Target Bio"));
+            assertFalse(listing.body().contains("reporterId"));
+            assertEquals(400, send("POST", queue + "/" + id + "/review", adminToken, "{\"decision\":\"BANNED\"}").statusCode());
+            assertEquals(204, send("POST", queue + "/" + id + "/review", adminToken, "{\"decision\":\"REVIEWED\"}").statusCode());
+            assertEquals("REVIEWED", jdbc.queryForObject("SELECT status FROM social_reports WHERE id = ?", String.class, id));
+            assertEquals(admin.user.id(), jdbc.queryForObject("SELECT reviewed_by FROM social_reports WHERE id = ?", Long.class, id));
+            assertEquals(404, send("POST", queue + "/" + id + "/review", adminToken, "{\"decision\":\"DISMISSED\"}").statusCode());
+            assertFalse(send("GET", queue + "?after=" + (id - 1), adminToken, null).body().contains(b.handle));
+            assertEquals("CUSTOMER", jdbc.queryForObject("SELECT role FROM users WHERE id = ?", String.class, b.user.id()));
+            jdbc.update("UPDATE users SET role = 'CUSTOMER' WHERE id = ?", admin.user.id());
+            assertEquals(403, send("GET", queue, adminToken, null).statusCode());
+        } finally { clean(a,b,staff,admin); }
+    }
+
+    @Test
+    void durableLimitsSerializeConcurrentFollowsAndDoNotPreventSafetyActions() throws Exception {
+        Person a = person(), b = person(), c = person();
+        try {
+            for (Person person : new Person[]{a,b,c}) assertEquals(200, save(person, "PUBLIC", true, "Original bio").statusCode());
+            seedLimit(a, "FOLLOW", 29);
+            int first, second;
+            try (var pool = Executors.newFixedThreadPool(2)) {
+                var one = pool.submit(() -> follow(a,b));
+                var two = pool.submit(() -> follow(a,c));
+                first = one.get(15, TimeUnit.SECONDS).statusCode();
+                second = two.get(15, TimeUnit.SECONDS).statusCode();
+            }
+            assertTrue((first == 200 && second == 429) || (first == 429 && second == 200),
+                    "Concurrent outcomes: " + first + ", " + second);
+            assertEquals(30, actionUsed(a,"FOLLOW"));
+            assertEquals(1, following(a));
+            Person accepted = first == 200 ? b : c;
+            Person rejected = first == 200 ? c : b;
+            // An existing follow retry is free; safety actions cannot be blocked by a limit.
+            assertEquals(200, follow(a,accepted).statusCode());
+            assertEquals(204, send("POST", profile(accepted) + "/block", a.token, null).statusCode());
+            assertEquals(429, follow(a,rejected).statusCode());
+            jdbc.update("UPDATE social_action_limits SET window_start = window_start - interval '1 hour' WHERE user_id = ? AND action = 'FOLLOW'", a.user.id());
+            assertEquals(200, follow(a,rejected).statusCode());
+            assertEquals(1, actionUsed(a,"FOLLOW"));
+
+            seedLimit(a,"PROFILE_EDIT",20);
+            assertEquals(429, save(a,"PUBLIC",true,"Rejected edit").statusCode());
+            assertTrue(send("GET", BASE + "/me/profile", a.token, null).body().contains("Original bio"));
+            seedLimit(a,"REPORT",10);
+            assertEquals(429, send("POST", profile(rejected) + "/report", a.token, "{\"reason\":\"SPAM\"}").statusCode());
+            assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM social_reports WHERE reporter_id = ?", Long.class, a.user.id()));
+            seedLimit(a,"MUTE",50);
+            assertEquals(429, send("POST", profile(rejected) + "/mute", a.token, null).statusCode());
+            assertEquals(204, send("POST", profile(rejected) + "/block", a.token, null).statusCode());
+        } finally { clean(a,b,c); }
+    }
+
+    @Test
+    void cursorPagesAreStableAndScopedToCallerWhileOldListContractRemains() throws Exception {
+        Person a = person(), b = person(), c = person(), d = person();
+        try {
+            for (Person person : new Person[]{a,b,c,d}) assertEquals(200, save(person, "PUBLIC", true, "Synthetic").statusCode());
+            for (Person person : new Person[]{b,c,d}) assertEquals(200, follow(person,a).statusCode());
+            var ordered = java.util.stream.Stream.of(b.handle,c.handle,d.handle).sorted().toList();
+            String path = BASE + "/me/followers/page";
+            var first = send("GET", path + "?limit=2", a.token, null);
+            assertEquals(200, first.statusCode(), first.body());
+            assertTrue(first.body().contains(ordered.get(0)));
+            assertTrue(first.body().contains("\"nextAfter\":\"" + ordered.get(1) + "\""));
+            assertFalse(first.body().contains(ordered.get(2)));
+            var second = send("GET", path + "?limit=2&after=" + ordered.get(1), a.token, null);
+            assertEquals(200, second.statusCode(), second.body());
+            assertTrue(second.body().contains(ordered.get(2)));
+            assertFalse(second.body().contains(ordered.get(0)));
+            assertFalse(second.body().contains(ordered.get(1)));
+            assertFalse(send("GET", path + "?limit=2&userId=" + a.user.id(), b.token, null).body().contains(ordered.get(2)));
+            assertEquals(400, send("GET", path + "?limit=101", a.token, null).statusCode());
+            assertEquals(400, send("GET", path + "?after=!!", a.token, null).statusCode());
+            var legacy = send("GET", BASE + "/me/followers", a.token, null);
+            assertTrue(legacy.body().startsWith("["));
+            for (String handle : ordered) assertTrue(legacy.body().contains(handle));
+        } finally { clean(a,b,c,d); }
+    }
+
+    private int actionUsed(Person person, String action) {
+        return jdbc.queryForObject("SELECT used FROM social_action_limits WHERE user_id = ? AND action = ?", Integer.class, person.user.id(), action);
+    }
+
+    private void seedLimit(Person person, String action, int used) {
+        jdbc.update("""
+                INSERT INTO social_action_limits(user_id, action, window_start, used)
+                VALUES (?, ?, date_trunc('hour', statement_timestamp(), 'UTC'), ?)
+                ON CONFLICT (user_id, action) DO UPDATE SET used = EXCLUDED.used, window_start = EXCLUDED.window_start
+                """, person.user.id(), action, used);
     }
 
     private record Person(UserResponse user, String token, String handle) {}

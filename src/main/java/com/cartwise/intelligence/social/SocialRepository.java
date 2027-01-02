@@ -136,7 +136,11 @@ public class SocialRepository {
     }
 
     List<ProfileSummary> requests(long userId) {
-        // Bounded deterministic page. A cursor-based list is required before release.
+        return requests(userId, "", 100);
+    }
+
+    List<ProfileSummary> requests(long userId, String after, int limit) {
+        // Cursor uses the same stable handle ordering as the legacy list.
         return jdbc.query("""
                 SELECT p.handle, p.display_name FROM social_follows f
                 JOIN social_profiles p ON p.user_id = f.follower_id
@@ -144,11 +148,15 @@ public class SocialRepository {
                 AND NOT EXISTS (SELECT 1 FROM social_blocks b
                     WHERE (b.blocker_id = f.follower_id AND b.blocked_id = f.followed_id)
                        OR (b.blocker_id = f.followed_id AND b.blocked_id = f.follower_id))
-                ORDER BY p.handle LIMIT 100
-                """, SUMMARY, userId);
+                AND p.handle > ? ORDER BY p.handle LIMIT ?
+                """, SUMMARY, userId, after, limit);
     }
 
     List<ProfileSummary> acceptedFollowers(long userId) {
+        return acceptedFollowers(userId, "", 100);
+    }
+
+    List<ProfileSummary> acceptedFollowers(long userId, String after, int limit) {
         return jdbc.query("""
                 SELECT p.handle, p.display_name FROM social_follows f
                 JOIN social_profiles p ON p.user_id = f.follower_id
@@ -156,11 +164,15 @@ public class SocialRepository {
                 AND NOT EXISTS (SELECT 1 FROM social_blocks b
                     WHERE (b.blocker_id = f.follower_id AND b.blocked_id = f.followed_id)
                        OR (b.blocker_id = f.followed_id AND b.blocked_id = f.follower_id))
-                ORDER BY p.handle LIMIT 100
-                """, SUMMARY, userId);
+                AND p.handle > ? ORDER BY p.handle LIMIT ?
+                """, SUMMARY, userId, after, limit);
     }
 
     List<ProfileSummary> acceptedFollowing(long userId) {
+        return acceptedFollowing(userId, "", 100);
+    }
+
+    List<ProfileSummary> acceptedFollowing(long userId, String after, int limit) {
         return jdbc.query("""
                 SELECT p.handle, p.display_name FROM social_follows f
                 JOIN social_profiles p ON p.user_id = f.followed_id
@@ -168,16 +180,20 @@ public class SocialRepository {
                 AND NOT EXISTS (SELECT 1 FROM social_blocks b
                     WHERE (b.blocker_id = f.follower_id AND b.blocked_id = f.followed_id)
                        OR (b.blocker_id = f.followed_id AND b.blocked_id = f.follower_id))
-                ORDER BY p.handle LIMIT 100
-                """, SUMMARY, userId);
+                AND p.handle > ? ORDER BY p.handle LIMIT ?
+                """, SUMMARY, userId, after, limit);
     }
 
     List<ProfileSummary> blocks(long userId) {
+        return blocks(userId, "", 100);
+    }
+
+    List<ProfileSummary> blocks(long userId, String after, int limit) {
         return jdbc.query("""
                 SELECT p.handle, p.display_name FROM social_blocks b
                 JOIN social_profiles p ON p.user_id = b.blocked_id
-                WHERE b.blocker_id = ? ORDER BY p.handle LIMIT 100
-                """, SUMMARY, userId);
+                WHERE b.blocker_id = ? AND p.handle > ? ORDER BY p.handle LIMIT ?
+                """, SUMMARY, userId, after, limit);
     }
 
     private boolean exists(String sql, Object... args) {
