@@ -37,6 +37,11 @@ class SocialIntegrationTest {
     void profilesAreOptInHiddenByDefaultAndNeverExposeAccountMetadata() throws Exception {
         Person a = person(), b = person();
         try {
+            assertEquals(401, send("GET", BASE + "/availability", null, null).statusCode());
+            var availability = send("GET", BASE + "/availability", a.token, null);
+            assertEquals(200, availability.statusCode());
+            assertTrue(availability.body().contains("\"preview\":\"SOCIAL_V1\""));
+            assertTrue(availability.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
             assertEquals(401, send("GET", BASE + "/me/profile", null, null).statusCode());
             assertEquals(404, send("GET", BASE + "/me/profile", a.token, null).statusCode());
             assertEquals(200, save(a, "PRIVATE", false, "Private synthetic biography").statusCode());

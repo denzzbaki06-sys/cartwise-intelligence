@@ -10,6 +10,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Authenticated, explicitly opt-in non-production API only. The existing
@@ -24,6 +25,12 @@ public class SocialController {
 
     public SocialController(SocialService social) {
         this.social = social;
+    }
+
+    /** A client build flag is insufficient; verify the actual opt-in server first. */
+    @GetMapping("/availability")
+    public ResponseEntity<Map<String, String>> availability() {
+        return privateResponse(Map.of("preview", "SOCIAL_V1"));
     }
 
     @GetMapping("/me/profile")
