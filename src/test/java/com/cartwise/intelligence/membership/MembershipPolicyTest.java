@@ -48,6 +48,13 @@ class MembershipPolicyTest {
         for (MembershipPlan plan : MembershipPlan.values()) {
             var snapshot = MembershipPolicy.snapshot(plan);
             assertEquals(plan, snapshot.plan());
+            assertEquals(4, snapshot.planCatalog().size());
+            assertEquals(Arrays.asList(MembershipPlan.values()),
+                    snapshot.planCatalog().stream().map(MembershipPolicy.PlanAccess::tier).toList());
+            for (var entry : snapshot.planCatalog()) {
+                assertEquals(entry.tier().activeWorldLimit(), entry.worldLimit());
+                assertEquals(entry.tier() == MembershipPlan.BLACK, entry.unlimitedWorldCount());
+            }
             assertEquals(17, snapshot.features().size());
             assertEquals(expected, Set.copyOf(snapshot.features().stream().map(MembershipPolicy.FeatureAccess::feature).toList()));
             for (var feature : snapshot.features()) {

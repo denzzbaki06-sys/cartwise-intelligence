@@ -15,6 +15,7 @@ import {
     X,
     ChevronRight,
     WandSparkles,
+    Crown,
 } from "lucide-react";
 import {
     BrowserRouter,
@@ -38,6 +39,7 @@ import Wishlist from "./pages/Wishlist";
 import Budget from "./pages/Budget";
 import Analytics from "./pages/Analytics";
 import AIStylist from "./pages/AIStylist";
+import Membership from "./pages/Membership";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { endSession } from "./api/axios";
 
@@ -75,6 +77,10 @@ const navigation = [
             { label: "Purchases", path: "/purchases", icon: Receipt },
             { label: "Wishlist", path: "/wishlist", icon: Heart },
         ],
+    },
+    {
+        section: "ACCOUNT",
+        items: [{ label: "Membership", path: "/membership", icon: Crown }],
     },
     {
         section: "MONEY",
@@ -270,6 +276,7 @@ function AppShell() {
                         <Route path="wishlist" element={<Wishlist />} />
                         <Route path="budget" element={<Budget />} />
                         <Route path="analytics" element={<Analytics />} />
+                        <Route path="membership" element={<Membership />} />
 
                         <Route
                             path="*"
@@ -335,6 +342,7 @@ function getPageTitle(pathname) {
         "/wishlist": "Wishlist",
         "/budget": "Budget",
         "/analytics": "Analytics",
+        "/membership": "Membership",
     };
 
     return titles[pathname] || "Dashboard";

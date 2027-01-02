@@ -32,6 +32,8 @@ const session = createSessionManager({
 
 export const beginSession = session.begin;
 export const endSession = session.end;
+// A non-secret lease for discarding late account-scoped responses.
+export const getSessionGeneration = () => session.snapshot().generation;
 
 const isAuthRequest = (url = "") => /^\/?auth(?:\/|$)/.test(url);
 
