@@ -42,7 +42,8 @@ export function resolveApiBase(configured: string | undefined, development: bool
     }
 }
 
-export type RequestOptions = { method?: "GET" | "POST" | "PUT"; body?: unknown };
+export type RequestOptions = { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown;
+    query?: Readonly<Record<string, string | number>> };
 export interface SessionTransport {
     login(email: string, password: string): Promise<AuthPayload>;
     register(data: Registration): Promise<User>;
@@ -57,6 +58,23 @@ export interface SessionTransport {
 export function apiPath(path: string): string {
     if (!/^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(path)) throw new ConfigurationError();
     return path;
+}
+
+/** Raw path remains strict. Query values are appended as separately encoded data,
+ * never as a caller-supplied URL or a path escape. */
+export function requestPath(path: string, options: RequestOptions = {}): string {
+    const safe = apiPath(path);
+    if (!options.query) return safe;
+    if (options.method && options.method !== "GET") throw new ConfigurationError();
+    const entries = Object.entries(options.query);
+    if (entries.length > 10) throw new ConfigurationError();
+    const query = entries.map(([key, value]) => {
+        if (!/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(key) ||
+            !(typeof value === "string" ? value.length <= 256 : typeof value === "number" && Number.isSafeInteger(value)))
+            throw new ConfigurationError();
+        return encodeURIComponent(key) + "=" + encodeURIComponent(String(value));
+    }).join("&");
+    return query ? safe + "?" + query : safe;
 }
 
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
@@ -82,7 +100,7 @@ export function createTransport(base: string, fetcher: Fetcher = fetch): Session
         } finally { clearTimeout(timer); }
     }
     async function json<T>(path: string, options: RequestOptions = {}, token?: string): Promise<T> {
-        return withResponse(apiPath(path), {
+        return withResponse(requestPath(path, options), {
             method: options.method ?? "GET",
             headers: {
                 Accept: "application/json",

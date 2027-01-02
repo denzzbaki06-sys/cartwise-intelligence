@@ -233,3 +233,16 @@ test("upload with an uncertain network outcome is not repeated automatically", a
     await assert.rejects(f.manager.uploadPhoto(1, new FormData(), f.manager.captureSession()), /network failure/);
     assert.equal(calls, 1);
 });
+
+test("a captured request epoch cannot dispatch under a later session", async () => {
+    let requests = 0;
+    const f = fixture(null, { request: async <T>() => { requests++; return { ok: true } as T; } });
+    await signIn(f);
+    const epoch = f.manager.captureSession();
+    await f.manager.signOut();
+    await signIn(f);
+    await assert.rejects(f.manager.request("/social/availability", undefined, epoch), SessionChangedError);
+    assert.equal(requests, 0);
+    assert.deepEqual(await f.manager.request("/social/availability"), { ok: true });
+    assert.equal(requests, 1);
+});
