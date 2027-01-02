@@ -140,6 +140,10 @@ class MembershipEntitlementIntegrationTest {
         assertTrue(response.body().contains("\"enforced\":false"), response.body());
         assertTrue(response.body().contains("\"unlimitedCount\":" + (plan == MembershipPlan.BLACK)), response.body());
         assertTrue(response.body().contains("\"limit\":" + plan.activeWorldLimit()), response.body());
+        assertTrue(response.body().contains("\"planCatalog\":"), response.body());
+        for (MembershipPlan tier : MembershipPlan.values()) {
+            assertTrue(response.body().contains("\"tier\":\"" + tier.name() + "\""), response.body());
+        }
     }
 
     private void clean(UserResponse... testUsers) {

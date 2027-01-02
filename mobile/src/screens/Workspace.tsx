@@ -204,7 +204,7 @@ function Choices<T extends string>({ title, values, selected, change, disabled }
     </View>;
 }
 
-export function Account({ manager, user }: { manager: SessionManager; user: User }) {
+export function Account({ manager, user, onOpenMembership }: { manager: SessionManager; user: User; onOpenMembership: () => void }) {
     return <ScrollView contentContainerStyle={s.content}>
         <Editorial>Your account.</Editorial>
         <Panel>
@@ -212,6 +212,11 @@ export function Account({ manager, user }: { manager: SessionManager; user: User
             <Editorial style={s.sectionTitle}>{user.firstName} {user.lastName}</Editorial>
             <Copy>{user.email}</Copy>
             <Copy>{label(user.role)}</Copy>
+        </Panel>
+        <Panel>
+            <Editorial style={s.sectionTitle}>Membership.</Editorial>
+            <Copy>View your verified membership and compare the planned WORLD capacities.</Copy>
+            <GoldButton label="Membership centre" icon="ribbon-outline" onPress={onOpenMembership} />
         </Panel>
         <Panel>
             <Editorial style={s.sectionTitle}>Your privacy.</Editorial>

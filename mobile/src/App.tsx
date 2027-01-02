@@ -12,6 +12,7 @@ import type { SessionManager } from "./api/session";
 import type { User } from "./api/contracts";
 import { Brand, Copy, Editorial, FashionOrbit, GoldButton, Icon, Pending, Problem, type IconName } from "./components/Design";
 import AuthScreen from "./screens/AuthScreen";
+import MembershipScreen from "./screens/MembershipScreen";
 import { Account, Home, Stylist, Wardrobe, type Tab } from "./screens/Workspace";
 import { color } from "./theme";
 
@@ -78,28 +79,32 @@ const tabs: { key: Tab; title: string; icon: IconName }[] = [
 ];
 function Shell({ manager, user }: { manager: SessionManager; user: User }) {
     const [tab, setTab] = useState<Tab>("home");
+    const [membershipOpen, setMembershipOpen] = useState(false);
+    const selectTab = (next: Tab) => { setMembershipOpen(false); setTab(next); };
     useEffect(() => {
         const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+            if (membershipOpen) { setMembershipOpen(false); return true; }
             if (tab === "home") return false;
             setTab("home");
             return true;
         });
         return () => subscription.remove();
-    }, [tab]);
+    }, [tab, membershipOpen]);
     return <View style={{ flex: 1 }}>
         <View style={s.header}>
             <Brand compact />
-            <Pressable accessibilityRole="button" accessibilityLabel="Open account" onPress={() => setTab("account")} style={s.avatar}><Icon name="person-outline" size={21} /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Open account" onPress={() => selectTab("account")} style={s.avatar}><Icon name="person-outline" size={21} /></Pressable>
         </View>
         <View style={{ flex: 1 }}>
-            {tab === "home" ? <Home manager={manager} user={user} go={setTab} />
+            {tab === "home" ? <Home manager={manager} user={user} go={selectTab} />
                 : tab === "wardrobe" ? <Wardrobe manager={manager} />
                 : tab === "stylist" ? <Stylist manager={manager} />
-                : <Account manager={manager} user={user} />}
+                : membershipOpen ? <MembershipScreen manager={manager} onBack={() => setMembershipOpen(false)} />
+                : <Account manager={manager} user={user} onOpenMembership={() => setMembershipOpen(true)} />}
         </View>
         <View accessibilityRole="tablist" style={s.tabs}>
             {tabs.map(item => <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{ selected: tab === item.key }} accessibilityLabel={item.title}
-                onPress={() => setTab(item.key)} style={[s.tab, tab === item.key && s.selected]}>
+                onPress={() => selectTab(item.key)} style={[s.tab, tab === item.key && s.selected]}>
                 <Icon name={item.icon} tint={tab === item.key ? color.paleGold : color.muted} />
                 <Copy style={[s.tabText, { color: tab === item.key ? color.paleGold : color.soft }]}>{item.title}</Copy>
             </Pressable>)}

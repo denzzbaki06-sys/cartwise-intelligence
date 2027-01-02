@@ -37,11 +37,15 @@ public final class MembershipPolicy {
                 .toList();
 
         Integer limit = plan.activeWorldLimit();
-        return new Entitlements(plan, new WorldCountPolicy(limit, limit == null, false), features);
+        List<PlanAccess> planCatalog = Arrays.stream(MembershipPlan.values())
+                .map(tier -> new PlanAccess(tier, tier.activeWorldLimit(), tier.activeWorldLimit() == null))
+                .toList();
+        return new Entitlements(plan, new WorldCountPolicy(limit, limit == null, false), features, planCatalog);
     }
 
     public record Entitlements(MembershipPlan plan, WorldCountPolicy worldCountPolicy,
-                               List<FeatureAccess> features) {}
+                               List<FeatureAccess> features, List<PlanAccess> planCatalog) {}
+    public record PlanAccess(MembershipPlan tier, Integer worldLimit, boolean unlimitedWorldCount) {}
     public record WorldCountPolicy(Integer limit, boolean unlimitedCount, boolean enforced) {}
     public record FeatureAccess(MembershipFeature feature, MembershipFeature.Availability availability,
                                 List<ActionAccess> actions) {}
