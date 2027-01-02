@@ -183,8 +183,8 @@ export function createSessionManager(storage: RefreshStorage, transport: Session
             throw error;
         }
     }
-    function request<T>(path: string, options?: RequestOptions) {
-        return authorized(token => transport.request<T>(path, token, options));
+    function request<T>(path: string, options?: RequestOptions, epoch?: number) {
+        return authorized(token => transport.request<T>(path, token, options), epoch);
     }
     function privateImage(path: string) {
         return authorized(token => transport.privateImage(path, token));

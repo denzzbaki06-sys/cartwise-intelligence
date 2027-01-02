@@ -11,7 +11,7 @@ import { WardrobeEditor, WardrobeChoices } from "./WardrobeEditor";
 import { WardrobeDetail } from "./WardrobeDetail";
 import { categories, wardrobeSeasons, sorts, filterWardrobe, wardrobeStats, isWardrobeItem, type Category, type WardrobeSeason, type WardrobeSort } from "../api/wardrobe";
 
-export type Tab = "home" | "wardrobe" | "stylist" | "account";
+export type Tab = "home" | "wardrobe" | "stylist" | "social" | "account";
 const label = (value: string) => value.charAt(0) + value.slice(1).toLowerCase().replaceAll("_", " ");
 
 function useResource<T>(manager: SessionManager, path: string) {
