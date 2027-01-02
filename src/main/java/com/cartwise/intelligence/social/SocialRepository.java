@@ -190,7 +190,9 @@ public class SocialRepository {
 
     List<ProfileSummary> blocks(long userId, String after, int limit) {
         return jdbc.query("""
-                SELECT p.handle, p.display_name FROM social_blocks b
+                -- Keep the legacy ProfileSummary string contract without exposing
+                -- updated profile details across an active block.
+                SELECT p.handle, p.handle AS display_name FROM social_blocks b
                 JOIN social_profiles p ON p.user_id = b.blocked_id
                 WHERE b.blocker_id = ? AND p.handle > ? ORDER BY p.handle LIMIT ?
                 """, SUMMARY, userId, after, limit);

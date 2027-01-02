@@ -228,8 +228,8 @@ export default function SocialScreen({ manager, epoch }: { manager: SessionManag
                     {list.phase === "idle" && <GoldButton secondary label="Load list" disabled={busy} onPress={() => loadList(list.kind)} />}
                     {list.phase === "ready" && list.items.length === 0 && <Copy>No entries in this list yet.</Copy>}
                     {list.items.map(row => <View key={row.handle} style={s.listRow}>
-                        <View style={s.row}><Avatar name={row.displayName ?? row.handle} /><View style={s.flex}>
-                            <Copy style={s.nameText}>{row.displayName ?? "Profile unavailable"}</Copy><Copy style={s.small}>@{row.handle}</Copy>
+                        <View style={s.row}><Avatar name={list.kind === "blocks" ? row.handle : row.displayName ?? row.handle} /><View style={s.flex}>
+                            <Copy style={s.nameText}>{list.kind === "blocks" ? "Blocked profile" : row.displayName ?? "Profile unavailable"}</Copy><Copy style={s.small}>@{row.handle}</Copy>
                         </View></View>
                         <View style={s.actionGroup}>
                             {list.kind === "requests" && <>

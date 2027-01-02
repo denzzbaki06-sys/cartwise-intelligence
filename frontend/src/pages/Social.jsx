@@ -276,8 +276,8 @@ export default function Social({ generation }) {
                     {list.phase === "ready" && !list.items.length && <p>No {list.kind === "requests" ? "pending requests" : list.kind === "mutes" ? "muted profiles" : list.kind === "blocks" ? "blocked profiles" : list.kind === "following" ? "followed profiles" : "followers"} yet.</p>}
                     <ul className="cw-social-list">
                         {list.items.map(row => <li key={row.handle}>
-                            <div className="cw-social-avatar" aria-hidden="true">{initials(row.displayName || row.handle)}</div>
-                            <div className="cw-social-list-person"><strong>{row.displayName || "Profile unavailable"}</strong><small>@{row.handle}</small></div>
+                            <div className="cw-social-avatar" aria-hidden="true">{initials(list.kind === "blocks" ? row.handle : row.displayName || row.handle)}</div>
+                            <div className="cw-social-list-person"><strong>{list.kind === "blocks" ? "Blocked profile" : row.displayName || "Profile unavailable"}</strong><small>@{row.handle}</small></div>
                             <div className="cw-social-list-actions">
                                 {list.kind === "requests" && <><button type="button" disabled={busy} onClick={() => listAction("accept", row.handle)}>Accept</button><button type="button" disabled={busy} onClick={() => listAction("decline", row.handle)}>Decline</button></>}
                                 {list.kind === "followers" && <button type="button" disabled={busy} onClick={() => listAction("remove", row.handle)}>Remove</button>}

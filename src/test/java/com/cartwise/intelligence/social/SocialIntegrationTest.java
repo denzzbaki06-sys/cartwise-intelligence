@@ -131,7 +131,18 @@ class SocialIntegrationTest {
             assertEquals(404, getProfile(b, a).statusCode());
             assertEquals(404, follow(b, a).statusCode());
             assertEquals(404, send("DELETE", profile(a) + "/block", b.token, null).statusCode());
-            assertTrue(send("GET", BASE + "/me/blocks", a.token, null).body().contains(b.handle));
+            String changed = json(b.handle, "PUBLIC", true, "Blocked member private bio")
+                    .replace("Synthetic style", "Changed blocked member display");
+            assertEquals(200, send("PUT", BASE + "/me/profile", b.token, changed).statusCode());
+            for (String endpoint : new String[]{"/me/blocks", "/me/blocks/page"}) {
+                var blocked = send("GET", BASE + endpoint, a.token, null);
+                assertEquals(200, blocked.statusCode());
+                assertTrue(blocked.body().contains(b.handle));
+                assertFalse(blocked.body().contains("Changed blocked member display"));
+                assertFalse(blocked.body().contains("Blocked member private bio"));
+                assertFalse(blocked.body().contains("Synthetic style"));
+            }
+            assertEquals(404, getProfile(a,b).statusCode());
             assertEquals(204, send("DELETE", profile(b) + "/block", a.token, null).statusCode());
             assertEquals(0, followers(a));
             assertEquals(0, following(a));
